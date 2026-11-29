@@ -7,8 +7,7 @@ import (
 )
 
 type Config struct {
-	Manage     string   `json:"manage"`
-	NTPServers []string `json:"ntp_servers"`
+	Manage string `json:"manage"`
 }
 
 var gConf Config

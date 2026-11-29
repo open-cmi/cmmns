@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
+	"github.com/open-cmi/cmmns/module/infra/time"
 	"github.com/open-cmi/cmmns/module/rbac"
-	"github.com/open-cmi/cmmns/module/setting/time"
 	"github.com/open-cmi/cmmns/module/system/locale"
 	"github.com/open-cmi/cmmns/module/system/prod"
 	"github.com/open-cmi/gobase/essential/i18n"
@@ -49,10 +49,7 @@ func ResetProdBasisInfo(c *gin.Context) {
 
 func GetProdBasisInfo(c *gin.Context) {
 	info, customized := prod.GetProdBasisInfo()
-	m := time.Get()
-	if m == nil {
-		m = time.New()
-	}
+	tz := time.GetCurrentTimeZone()
 
 	_, hasCustomLogo := prod.GetLogoPath()
 	_, hasCustomFavicon := prod.GetFaviconPath()
@@ -82,7 +79,7 @@ func GetProdBasisInfo(c *gin.Context) {
 		"favicon_url":        fmt.Sprintf("/api/system/v1/prod/favicon/?t=%d", favUpdatedAt),
 		"has_custom_bg":      hasCustomBg,
 		"bg_url":             fmt.Sprintf("/api/system/v1/prod/background/?t=%d", bgUpdatedAt),
-		"timezone":           m.TimeZone,
+		"timezone":           tz,
 		"lang":               locale.GetLocale(),
 	}
 

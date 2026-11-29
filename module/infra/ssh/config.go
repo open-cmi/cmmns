@@ -1,4 +1,4 @@
-package nginxconf
+package ssh
 
 import (
 	"encoding/json"
@@ -13,8 +13,7 @@ type Config struct {
 }
 
 func Parse(mess json.RawMessage) error {
-	err := json.Unmarshal(mess, &gConf)
-	return err
+	return json.Unmarshal(mess, &gConf)
 }
 
 func Save() json.RawMessage {
@@ -23,6 +22,6 @@ func Save() json.RawMessage {
 }
 
 func init() {
-	gConf.Conf = "/etc/nginx"
-	config.RegisterConfig("nginx", Parse, Save)
+	gConf.Conf = "/etc/ssh/sshd_config"
+	config.RegisterConfig("ssh", Parse, Save)
 }

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/open-cmi/cmmns/module/nginxconf"
+	"github.com/open-cmi/cmmns/module/infra/nginx"
 	"github.com/open-cmi/gobase/essential/i18n"
 )
 
@@ -30,7 +30,7 @@ func AddBlacklist(address string) error {
 	for _, b := range lists {
 		blacklist = append(blacklist, b.Address)
 	}
-	err = nginxconf.ApplyNginxBlackConf(blacklist)
+	err = nginx.ApplyAccessControl(true, "blacklist", blacklist)
 	return err
 }
 
@@ -52,6 +52,6 @@ func DelBlacklist(address string) error {
 	for _, b := range lists {
 		blacklist = append(blacklist, b.Address)
 	}
-	err = nginxconf.ApplyNginxBlackConf(blacklist)
+	err = nginx.ApplyAccessControl(true, "blacklist", blacklist)
 	return err
 }

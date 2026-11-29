@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/open-cmi/cmmns/module/nginxconf"
+	"github.com/open-cmi/cmmns/module/infra/nginx"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
@@ -33,7 +33,7 @@ func AddWhitelist(address string) error {
 	for _, b := range lists {
 		whitelists = append(whitelists, b.Address)
 	}
-	err = nginxconf.ApplyNginxWhiteConf(whitelists)
+	err = nginx.ApplyAccessControl(true, "whitelist", whitelists)
 	return err
 }
 
@@ -55,7 +55,7 @@ func DelWhitelist(address string) error {
 	for _, b := range lists {
 		whitelist = append(whitelist, b.Address)
 	}
-	err = nginxconf.ApplyNginxWhiteConf(whitelist)
+	err = nginx.ApplyAccessControl(true, "whitelist", whitelist)
 	return err
 }
 

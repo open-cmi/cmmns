@@ -1,34 +1,35 @@
 package setting
 
 import (
+	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
+	"github.com/open-cmi/cmmns/module/infra/nginx"
 	"github.com/open-cmi/cmmns/module/rbac"
-	"github.com/open-cmi/cmmns/module/setting/service/web"
 	"github.com/open-cmi/gobase/essential/i18n"
 )
 
-func GetServicePort(c *gin.Context) {
-	m := web.GetServicePort()
-	if m == nil {
-		c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": ""})
+func GetServiceSetting(c *gin.Context) {
+	m, err := nginx.GetServerSetting()
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"ret": 1, "msg": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": "", "data": *m})
 }
 
-func SetServicePort(c *gin.Context) {
+func SetServiceSetting(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
-	var req web.SetServicePortRequest
+	var req nginx.ServerSetting
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("set web service port"), false)
 		return
 	}
-	err := web.SetServicePort(&req)
+	err := nginx.ApplyServerSetting(&req)
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("set web service port"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
@@ -39,7 +40,60 @@ func SetServicePort(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": ""})
 }
 
+func UploadWebSSL(c *gin.Context) {
+	ah := auditlog.NewAuditHandler(c)
+	certFile, err := c.FormFile("cert")
+	if err != nil {
+		ah.InsertOperationLog(i18n.Sprintf("upload web ssl"), false)
+		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "missing cert file: " + err.Error()})
+		return
+	}
+	keyFile, err := c.FormFile("key")
+	if err != nil {
+		ah.InsertOperationLog(i18n.Sprintf("upload web ssl"), false)
+		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "missing key file: " + err.Error()})
+		return
+	}
+
+	cf, err := certFile.Open()
+	if err != nil {
+		ah.InsertOperationLog(i18n.Sprintf("upload web ssl"), false)
+		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
+		return
+	}
+	defer cf.Close()
+	certData, err := io.ReadAll(cf)
+	if err != nil {
+		ah.InsertOperationLog(i18n.Sprintf("upload web ssl"), false)
+		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
+		return
+	}
+
+	kf, err := keyFile.Open()
+	if err != nil {
+		ah.InsertOperationLog(i18n.Sprintf("upload web ssl"), false)
+		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
+		return
+	}
+	defer kf.Close()
+	keyData, err := io.ReadAll(kf)
+	if err != nil {
+		ah.InsertOperationLog(i18n.Sprintf("upload web ssl"), false)
+		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
+		return
+	}
+
+	if err := nginx.ApplySSLCert(certData, keyData); err != nil {
+		ah.InsertOperationLog(i18n.Sprintf("upload web ssl"), false)
+		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
+		return
+	}
+	ah.InsertOperationLog(i18n.Sprintf("upload web ssl"), true)
+	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": ""})
+}
+
 func init() {
-	rbac.OptionAuthAPI("system", "POST", "/service/web-setting/", SetServicePort, rbac.PermCode("cmmns:service_setting", rbac.PermWrite))
-	rbac.OptionAuthAPI("system", "GET", "/service/web-setting/", GetServicePort, rbac.PermCode("cmmns:service_setting", rbac.PermView))
+	rbac.OptionAuthAPI("system", "POST", "/service/web-setting/", SetServiceSetting, rbac.PermCode("cmmns:service_setting", rbac.PermWrite))
+	rbac.OptionAuthAPI("system", "GET", "/service/web-setting/", GetServiceSetting, rbac.PermCode("cmmns:service_setting", rbac.PermView))
+	rbac.OptionAuthAPI("system", "POST", "/service/web-setting/ssl/", UploadWebSSL, rbac.PermCode("cmmns:service_setting", rbac.PermWrite))
 }

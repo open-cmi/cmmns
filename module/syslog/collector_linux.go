@@ -89,7 +89,7 @@ func watchSyslog() {
 		return
 	}
 
-	logger.Debugf("neither systemd journal nor syslog file found, skip syslog watcher\n")
+	logger.Warnf("neither systemd journal nor syslog file found, skip syslog watcher\n")
 }
 
 // Init starts the background syslog watcher on service startup

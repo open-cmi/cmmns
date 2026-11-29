@@ -7,3 +7,7 @@ func GetTimeZoneList() ([]string, error) {
 func ApplyTimeZone(tz string) error {
 	return nil
 }
+
+func GetCurrentTimeZone() string {
+	return "Asia/Shanghai"
+}

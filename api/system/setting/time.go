@@ -5,14 +5,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
+	"github.com/open-cmi/cmmns/module/infra/time"
 	"github.com/open-cmi/cmmns/module/rbac"
-	"github.com/open-cmi/cmmns/module/setting/time"
 	"github.com/open-cmi/gobase/essential/i18n"
 )
 
 func GetNtpSetting(c *gin.Context) {
-	m := time.Get()
-	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": "", "data": m})
+	m := time.GetTimeSetting()
+	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": "", "data": *m})
 }
 
 func GetTimeZoneList(c *gin.Context) {
