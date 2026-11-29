@@ -6,11 +6,11 @@ import (
 	"github.com/open-cmi/gobase/essential/config"
 )
 
-type RbacConf struct {
+type Conf struct {
 	Strict bool `json:"strict"`
 }
 
-var gRbacMenuConf RbacConf
+var gRbacMenuConf Conf
 
 func Parse(mess json.RawMessage) error {
 	err := json.Unmarshal(mess, &gRbacMenuConf)

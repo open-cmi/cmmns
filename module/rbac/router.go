@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/rbac/middleware"
@@ -167,16 +166,6 @@ func UnauthAPI(prod, method, path string, handler gin.HandlerFunc) error {
 // MustAuthAPI registers a must-auth API and enforces permission codes.
 // Supports multiple permission codes (variadic, OR relation).
 func MustAuthAPI(prod, method, path string, handler gin.HandlerFunc, perms ...string) error {
-	permStr := strings.Join(perms, ",")
-	regMu.Lock()
-	regAll = append(regAll, APIPermDef{
-		Prod:   prod,
-		Method: method,
-		Path:   path,
-		Perm:   permStr,
-	})
-	regMu.Unlock()
-
 	wrapped := func(c *gin.Context) {
 		user := ginparam.GetUser(c)
 		if user == nil {
@@ -213,36 +202,29 @@ func MustAuthAPI(prod, method, path string, handler gin.HandlerFunc, perms ...st
 // OptionAuthAPI registers an auth API and enforces permission codes.
 // Supports multiple permission codes (variadic, OR relation).
 func OptionAuthAPI(prod, method, path string, handler gin.HandlerFunc, perms ...string) error {
-	permStr := strings.Join(perms, ",")
-	regMu.Lock()
-	regAll = append(regAll, APIPermDef{
-		Prod:   prod,
-		Method: method,
-		Path:   path,
-		Perm:   permStr,
-	})
-	regMu.Unlock()
-
-	wrapped := func(c *gin.Context) {
-		user := ginparam.GetUser(c)
-		if user == nil {
-			c.String(http.StatusUnauthorized, "authenticate is required")
-			return
-		}
-
-		role, _ := user["role"].(string)
-		allowed := AllowRole(role, perms...)
-		if !allowed {
-			c.String(http.StatusForbidden, i18n.Sprintf("no permission"))
-			return
-		}
-		handler(c)
-	}
-
 	modPath, found := optionAuthAPIPath[prod]
 	if !found {
 		optionAuthAPIPath[prod] = []API{}
 		modPath = optionAuthAPIPath[prod]
+	}
+
+	wrapped := handler
+	if gRbacMenuConf.Strict {
+		wrapped = func(c *gin.Context) {
+			user := ginparam.GetUser(c)
+			if user == nil {
+				c.String(http.StatusUnauthorized, "authenticate is required")
+				return
+			}
+
+			role, _ := user["role"].(string)
+			allowed := AllowRole(role, perms...)
+			if !allowed {
+				c.String(http.StatusForbidden, i18n.Sprintf("no permission"))
+				return
+			}
+			handler(c)
+		}
 	}
 
 	modPath = append(modPath, API{
