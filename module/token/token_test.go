@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/open-cmi/cmmns/module/rbac/middleware"
+	"github.com/open-cmi/cmmns/router/middleware"
 )
 
 func TestGenerateToken(t *testing.T) {

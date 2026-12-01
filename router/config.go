@@ -1,4 +1,4 @@
-package rbac
+package router
 
 import (
 	"encoding/json"
@@ -7,22 +7,20 @@ import (
 )
 
 type Conf struct {
-	Strict bool `json:"strict"`
+	Auth bool `json:"auth"`
 }
 
-var gRbacMenuConf Conf
+var gRouterConf Conf
 
 func Parse(mess json.RawMessage) error {
-	err := json.Unmarshal(mess, &gRbacMenuConf)
-
-	return err
+	return json.Unmarshal(mess, &gRouterConf)
 }
 
 func Save() json.RawMessage {
-	v, _ := json.Marshal(gRbacMenuConf)
+	v, _ := json.Marshal(gRouterConf)
 	return v
 }
 
 func init() {
-	config.RegisterConfig("rbac", Parse, Save)
+	config.RegisterConfig("router", Parse, Save)
 }

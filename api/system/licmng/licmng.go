@@ -184,12 +184,22 @@ func DownloadLicense(c *gin.Context) {
 }
 
 func GetStatistics(c *gin.Context) {
+
 	yearStr := c.Query("year")
 	product := c.Query("product")
 
 	year, _ := strconv.Atoi(yearStr)
 
-	stats, err := licmng.GetStatistics(year, product)
+	var filter licmng.StatFilter
+	filter.Product = product
+	filter.Year = year
+
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo != nil && userinfo.Role != "admin" {
+		filter.Username = userinfo.Username
+	}
+
+	stats, err := licmng.GetStatistics(&filter)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return

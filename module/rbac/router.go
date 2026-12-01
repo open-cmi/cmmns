@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/open-cmi/cmmns/module/rbac/middleware"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/pkg/ginparam"
 )
@@ -45,11 +44,11 @@ func UnauthInit(e *gin.Engine) {
 }
 
 // OptionAuthInit auth router init
-func OptionAuthInit(e *gin.Engine, strict bool) {
+func OptionAuthInit(e *gin.Engine, handlers ...gin.HandlerFunc) {
 	for mod, groupPath := range optionAuthGroup {
 		var g *gin.RouterGroup
-		if strict {
-			g = e.Group(groupPath, middleware.AuthMiddleware())
+		if len(handlers) > 0 {
+			g = e.Group(groupPath, handlers...)
 		} else {
 			g = e.Group(groupPath)
 		}
@@ -61,15 +60,36 @@ func OptionAuthInit(e *gin.Engine, strict bool) {
 			}
 
 			for _, r := range modPath {
+				callback := r.Callback
+				if len(handlers) > 0 {
+					orig := r.Callback
+					perms := r.Perms
+					callback = func(c *gin.Context) {
+						user := ginparam.GetUserInfo(c)
+						if user == nil {
+							c.String(http.StatusUnauthorized, "authenticate is required")
+							return
+						}
+
+						role := user.Role
+						allowed := AllowRole(role, perms...)
+						if !allowed {
+							c.String(http.StatusForbidden, i18n.Sprintf("no permission"))
+							return
+						}
+						orig(c)
+					}
+				}
+
 				switch r.Method {
 				case "POST":
-					g.POST(r.Path, r.Callback)
+					g.POST(r.Path, callback)
 				case "GET":
-					g.GET(r.Path, r.Callback)
+					g.GET(r.Path, callback)
 				case "DELETE":
-					g.DELETE(r.Path, r.Callback)
+					g.DELETE(r.Path, callback)
 				case "PUT":
-					g.PUT(r.Path, r.Callback)
+					g.PUT(r.Path, callback)
 				}
 			}
 		}
@@ -136,7 +156,7 @@ type API struct {
 	Prod     string
 	Method   string
 	Path     string
-	Perm     string
+	Perms    []string
 	Callback func(c *gin.Context)
 }
 
@@ -155,7 +175,6 @@ func UnauthAPI(prod, method, path string, handler gin.HandlerFunc) error {
 		Prod:     prod,
 		Method:   method,
 		Path:     path,
-		Perm:     "",
 		Callback: handler,
 	})
 	unauthAPIPath[prod] = modPath
@@ -167,13 +186,13 @@ func UnauthAPI(prod, method, path string, handler gin.HandlerFunc) error {
 // Supports multiple permission codes (variadic, OR relation).
 func MustAuthAPI(prod, method, path string, handler gin.HandlerFunc, perms ...string) error {
 	wrapped := func(c *gin.Context) {
-		user := ginparam.GetUser(c)
-		if user == nil {
+		userinfo := ginparam.GetUserInfo(c)
+		if userinfo == nil {
 			c.String(http.StatusUnauthorized, "authenticate is required")
 			return
 		}
 
-		role, _ := user["role"].(string)
+		role := userinfo.Role
 		allowed := AllowRole(role, perms...)
 		if !allowed {
 			c.String(http.StatusForbidden, i18n.Sprintf("no permission"))
@@ -208,30 +227,12 @@ func OptionAuthAPI(prod, method, path string, handler gin.HandlerFunc, perms ...
 		modPath = optionAuthAPIPath[prod]
 	}
 
-	wrapped := handler
-	if gRbacMenuConf.Strict {
-		wrapped = func(c *gin.Context) {
-			user := ginparam.GetUser(c)
-			if user == nil {
-				c.String(http.StatusUnauthorized, "authenticate is required")
-				return
-			}
-
-			role, _ := user["role"].(string)
-			allowed := AllowRole(role, perms...)
-			if !allowed {
-				c.String(http.StatusForbidden, i18n.Sprintf("no permission"))
-				return
-			}
-			handler(c)
-		}
-	}
-
 	modPath = append(modPath, API{
 		Prod:     prod,
 		Method:   method,
 		Path:     path,
-		Callback: wrapped,
+		Perms:    perms,
+		Callback: handler,
 	})
 	optionAuthAPIPath[prod] = modPath
 

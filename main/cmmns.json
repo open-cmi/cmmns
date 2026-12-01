@@ -3,9 +3,6 @@
     "level": "debug",
     "path": "/tmp/"
   },
-  "middleware": {
-    "store": "memory"
-  },
   "sqldb": {
     "type": "sqlite3",
     "file": "/tmp/cmmns.sqlite3",
@@ -24,7 +21,6 @@
     "password": "8ik,\u003cKI*"
   },
   "license": {
-    "public_file": "",
     "ignore": true
   },
   "licmng": {
@@ -44,5 +40,8 @@
         "proto": "unix"
       }
     ]
+  },
+  "router": {
+    "auth": true
   }
 }

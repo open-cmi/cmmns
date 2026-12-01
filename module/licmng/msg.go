@@ -16,3 +16,9 @@ type CreateLicenseRequest struct {
 	Version     string `json:"version"`
 	Model       string `json:"model"`
 }
+
+type StatFilter struct {
+	Product  string
+	Year     int
+	Username string
+}

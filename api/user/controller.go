@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -21,7 +22,6 @@ import (
 
 	"github.com/open-cmi/cmmns/module/auditlog"
 	"github.com/open-cmi/cmmns/module/rbac"
-	"github.com/open-cmi/cmmns/module/rbac/middleware"
 	"github.com/open-cmi/cmmns/module/user"
 
 	"github.com/gin-gonic/gin"
@@ -32,38 +32,50 @@ type loginTriedEntry struct {
 	expireAt time.Time
 }
 
+const (
+	maxMemLoginTriedEntries = 10000
+	ipLoginMaxTried         = 10
+)
+
 var (
 	memLoginTriedMu sync.Mutex
 	memLoginTried   = make(map[string]loginTriedEntry)
 )
 
+func cleanupMemLoginTriedLocked(now time.Time) {
+	for k, entry := range memLoginTried {
+		if now.After(entry.expireAt) {
+			delete(memLoginTried, k)
+		}
+	}
+}
+
 func buildLoginTriedKey(username string) string {
 	return fmt.Sprintf("login_tried_%s", username)
 }
 
-func GetLoginTried(username string) (int, error) {
-	loginTriedKey := buildLoginTriedKey(username)
-	if middleware.GetStoreType() == "memory" {
+func buildIPLoginTriedKey(ip string) string {
+	return fmt.Sprintf("login_tried_ip_%s", ip)
+}
+
+func getLoginTriedByKey(key string) (int, error) {
+	rcli := rdb.GetClient(0)
+	if rcli == nil {
 		memLoginTriedMu.Lock()
 		defer memLoginTriedMu.Unlock()
 
-		entry, ok := memLoginTried[loginTriedKey]
+		entry, ok := memLoginTried[key]
 		if !ok {
 			return 0, nil
 		}
 		if time.Now().After(entry.expireAt) {
-			delete(memLoginTried, loginTriedKey)
+			delete(memLoginTried, key)
 			return 0, nil
 		}
 		return entry.count, nil
 	}
 
-	rcli := rdb.GetClient(0)
-	if rcli == nil {
-		return 0, errors.New("rdb is not available now")
-	}
-
-	tried, err := rcli.Conn.Get(context.TODO(), loginTriedKey).Int()
+	tried, err := rcli.Conn.Get(context.TODO(), key).Int()
 	if err != nil {
 		if err == redis.Nil {
 			return 0, nil
@@ -74,39 +86,64 @@ func GetLoginTried(username string) (int, error) {
 	return tried, nil
 }
 
-func SetLoginTried(username string, count int, ttl time.Duration) error {
-	loginTriedKey := buildLoginTriedKey(username)
-	if middleware.GetStoreType() == "memory" {
+func setLoginTriedByKey(key string, count int, ttl time.Duration) error {
+	rcli := rdb.GetClient(0)
+	if rcli == nil {
+		now := time.Now()
 		memLoginTriedMu.Lock()
 		defer memLoginTriedMu.Unlock()
 
-		memLoginTried[loginTriedKey] = loginTriedEntry{
+		if len(memLoginTried) >= maxMemLoginTriedEntries {
+			cleanupMemLoginTriedLocked(now)
+			if _, exists := memLoginTried[key]; !exists && len(memLoginTried) >= maxMemLoginTriedEntries {
+				return nil
+			}
+		}
+
+		memLoginTried[key] = loginTriedEntry{
 			count:    count,
-			expireAt: time.Now().Add(ttl),
+			expireAt: now.Add(ttl),
 		}
 		return nil
 	}
 
-	rcli := rdb.GetClient(0)
-	if rcli == nil {
-		return errors.New("rdb is not available now")
-	}
-	return rcli.Conn.Set(context.TODO(), loginTriedKey, count, ttl).Err()
+	return rcli.Conn.Set(context.TODO(), key, count, ttl).Err()
 }
 
-func ClearLoginTried(username string) {
-	loginTriedKey := buildLoginTriedKey(username)
-	if middleware.GetStoreType() == "memory" {
+func clearLoginTriedByKey(key string) {
+	rcli := rdb.GetClient(0)
+	if rcli == nil {
 		memLoginTriedMu.Lock()
-		delete(memLoginTried, loginTriedKey)
+		delete(memLoginTried, key)
 		memLoginTriedMu.Unlock()
 		return
 	}
 
-	rcli := rdb.GetClient(0)
-	if rcli != nil {
-		_ = rcli.Conn.Del(context.TODO(), loginTriedKey).Err()
-	}
+	_ = rcli.Conn.Del(context.TODO(), key).Err()
+}
+
+func GetLoginTried(username string) (int, error) {
+	return getLoginTriedByKey(buildLoginTriedKey(username))
+}
+
+func SetLoginTried(username string, count int, ttl time.Duration) error {
+	return setLoginTriedByKey(buildLoginTriedKey(username), count, ttl)
+}
+
+func ClearLoginTried(username string) {
+	clearLoginTriedByKey(buildLoginTriedKey(username))
+}
+
+func GetIPLoginTried(ip string) (int, error) {
+	return getLoginTriedByKey(buildIPLoginTriedKey(ip))
+}
+
+func SetIPLoginTried(ip string, count int, ttl time.Duration) error {
+	return setLoginTriedByKey(buildIPLoginTriedKey(ip), count, ttl)
+}
+
+func ClearIPLoginTried(ip string) {
+	clearLoginTriedByKey(buildIPLoginTriedKey(ip))
 }
 
 // CheckAuth get userinfo
@@ -275,13 +312,25 @@ func Login(c *gin.Context) {
 		return
 	}
 
+	clientIP := c.ClientIP()
+	ipTried, err := GetIPLoginTried(clientIP)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"ret": -3, "msg": err.Error()})
+		return
+	}
+	if ipTried >= ipLoginMaxTried {
+		logger.Warnf("ip %s has been locked\n", clientIP)
+		c.JSON(http.StatusOK, gin.H{"ret": -5, "msg": i18n.Sprintf("your account has been locked, please try again 10 miniutes later")})
+		return
+	}
+
 	tried, err := GetLoginTried(apimsg.UserName)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -3, "msg": err.Error()})
 		return
 	}
 
-	if tried >= 5 {
+	if tried >= user.UserLoginMaxTried {
 		logger.Warnf("account %s has been locked\n", apimsg.UserName)
 		c.JSON(http.StatusOK, gin.H{"ret": -5, "msg": i18n.Sprintf("your account has been locked, please try again 10 miniutes later")})
 		return
@@ -292,19 +341,34 @@ func Login(c *gin.Context) {
 	userinfo, err := user.Login(&apimsg)
 	if err != nil {
 		// 如果登陆失败
-		tried++
-		_ = SetLoginTried(apimsg.UserName, tried, 10*time.Minute)
-		if tried < user.UserLoginMaxTried {
-			c.JSON(http.StatusOK, gin.H{"ret": -6, "msg": i18n.Sprintf("username and password not match, you have %d times tried left", user.UserLoginMaxTried-tried)})
+		ipTried++
+		_ = SetIPLoginTried(clientIP, ipTried, 10*time.Minute)
+
+		userExists := !errors.Is(err, sql.ErrNoRows)
+		if userExists {
+			tried++
+			_ = SetLoginTried(apimsg.UserName, tried, 10*time.Minute)
+		}
+
+		if ipTried >= ipLoginMaxTried || (userExists && tried >= user.UserLoginMaxTried) {
+			c.JSON(http.StatusOK, gin.H{"ret": -7, "msg": i18n.Sprintf("your account has been locked, please try again 10 miniutes later")})
+			ah.InsertLoginLog(apimsg.UserName, i18n.Sprintf("login"), false)
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"ret": -7, "msg": i18n.Sprintf("your account has been locked, please try again 10 miniutes later")})
-		ah.InsertLoginLog(apimsg.UserName, i18n.Sprintf("login"), false)
+
+		left := ipLoginMaxTried - ipTried
+		if userExists && user.UserLoginMaxTried-tried < left {
+			left = user.UserLoginMaxTried - tried
+		}
+		c.JSON(http.StatusOK, gin.H{"ret": -6, "msg": i18n.Sprintf("username and password not match, you have %d times tried left", left)})
 		return
 	}
 
 	if tried > 0 {
 		ClearLoginTried(apimsg.UserName)
+	}
+	if ipTried > 0 {
+		ClearIPLoginTried(clientIP)
 	}
 
 	var perms []string = []string{}

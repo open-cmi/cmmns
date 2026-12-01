@@ -1,7 +1,7 @@
 package licmng
 
 import (
-	"fmt"
+	"strings"
 	"time"
 
 	"github.com/open-cmi/gobase/essential/sqldb"
@@ -57,31 +57,40 @@ func GetMonthlyStatistics(months int) ([]MonthlyStat, error) {
 	return stats, nil
 }
 
-func GetStatistics(year int, product string) (*Statistics, error) {
+func GetStatistics(filter *StatFilter) (*Statistics, error) {
 	db := sqldb.GetDB()
 
 	// 基础查询，按版本和模型进行分组统计
-	query := `SELECT version, model, count(*) as count FROM license WHERE 1=1`
+	query := `SELECT version, model, count(*) as count FROM license`
+	var conditions []string
 	var args []interface{}
-	argIdx := 1
 
-	if product != "" {
-		query += fmt.Sprintf(" AND prod = $%d", argIdx)
-		args = append(args, product)
-		argIdx++
+	if filter != nil {
+		if filter.Product != "" {
+			conditions = append(conditions, "prod = ?")
+			args = append(args, filter.Product)
+		}
+
+		if filter.Year > 0 {
+			// 假设使用 Unix 时间戳存储 created_time
+			startTime := time.Date(filter.Year, 1, 1, 0, 0, 0, 0, time.UTC).Unix()
+			endTime := time.Date(filter.Year+1, 1, 1, 0, 0, 0, 0, time.UTC).Unix()
+			conditions = append(conditions, "created_time >= ?", "created_time < ?")
+			args = append(args, startTime, endTime)
+		}
+
+		if filter.Username != "" {
+			conditions = append(conditions, "username = ?")
+			args = append(args, filter.Username)
+		}
 	}
 
-	if year > 0 {
-		// 假设使用 Unix 时间戳存储 created_time
-		startTime := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC).Unix()
-		endTime := time.Date(year+1, 1, 1, 0, 0, 0, 0, time.UTC).Unix()
-		query += fmt.Sprintf(" AND created_time >= $%d AND created_time < $%d", argIdx, argIdx+1)
-		args = append(args, startTime, endTime)
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
-
 	query += " GROUP BY version, model"
 
-	rows, err := db.Queryx(query, args...)
+	rows, err := db.Queryx(db.Rebind(query), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -105,6 +114,9 @@ func GetStatistics(year int, product string) (*Statistics, error) {
 		stats.Total += item.Count
 		stats.VersionStats[item.Version] += item.Count
 		stats.ModelStats[item.Model] += item.Count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return &stats, nil
