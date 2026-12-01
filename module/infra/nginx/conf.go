@@ -1,6 +1,7 @@
 package nginx
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/pkg/svcmgr"
 )
@@ -82,16 +84,19 @@ func ApplyAccessControl(enable bool, mode string, addresses []string) error {
 }
 
 func ApplyServerSetting(s *ServerSetting) error {
-	if gConf.ServerConf == "" {
+	_, err := os.Stat(gConf.ServerConf)
+	if err != nil {
 		logger.Errorf("nginx server_conf is not set, please set it in config file first\n")
-		return nil
+		return errors.New(i18n.Sprintf("nginx conf not found"))
 	}
+
 	nginxConf := gConf.ServerConf
 	rf, err := os.Open(nginxConf)
 	if err != nil {
 		logger.Errorf("open %s failed\n", nginxConf)
-		return err
+		return errors.New(i18n.Sprintf("open nginx conf failed"))
 	}
+
 	defer rf.Close()
 	content, err := io.ReadAll(rf)
 	if err != nil {
