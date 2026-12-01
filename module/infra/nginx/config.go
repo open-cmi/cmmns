@@ -25,6 +25,6 @@ func Save() json.RawMessage {
 
 func init() {
 	gConf.WacConf = "/etc/nginx/eyas.d/wac.conf"
-	gConf.ServerConf = "/etc/nginx/sites-enabled/eyas.conf"
+	gConf.ServerConf = "/etc/nginx/conf.d/eyas.conf"
 	config.RegisterConfig("nginx", Parse, Save)
 }
