@@ -125,6 +125,12 @@ func ApplyServerSetting(s *ServerSetting) error {
 			}
 		} else if s.ServerName != "" && strings.HasPrefix(trimmed, "server_name ") {
 			line = fmt.Sprintf("    server_name %s;", s.ServerName)
+		} else if strings.HasPrefix(trimmed, "return 301 https://") {
+			if s.HTTPSPort == 443 {
+				line = "    return 301 https://$host$request_uri;"
+			} else {
+				line = fmt.Sprintf("    return 301 https://$host:%d$request_uri;", s.HTTPSPort)
+			}
 		}
 		newLines = append(newLines, line)
 	}
@@ -139,38 +145,43 @@ func ApplyServerSetting(s *ServerSetting) error {
 
 func ApplySSLCert(certData, keyData []byte) error {
 	if gConf.ServerConf == "" {
-		logger.Errorf("nginx server_conf is not set, please set it in config file first\n")
+		logger.Errorf("nginx server conf is not set, please set it in config file first\n")
 		return nil
-	}
-	sslDir := filepath.Join(filepath.Dir(gConf.ServerConf), "ssl")
-	if err := os.MkdirAll(sslDir, 0755); err != nil {
-		return err
-	}
-	certPath := filepath.Join(sslDir, "eyas.crt")
-	keyPath := filepath.Join(sslDir, "eyas.key")
-	if err := os.WriteFile(certPath, certData, 0644); err != nil {
-		return err
-	}
-	if err := os.WriteFile(keyPath, keyData, 0600); err != nil {
-		return err
 	}
 
 	content, err := os.ReadFile(gConf.ServerConf)
 	if err != nil {
 		return err
 	}
+
+	var certFile string
+	var keyFile string
+
 	lines := strings.Split(string(content), "\n")
-	for i, line := range lines {
+	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "ssl_certificate ") {
-			lines[i] = fmt.Sprintf("    ssl_certificate %s;", certPath)
+			certLine := strings.TrimPrefix(trimmed, "ssl_certificate ")
+			certLine = strings.TrimSuffix(certLine, ";")
+			certFile = strings.TrimSpace(certLine)
 		} else if strings.HasPrefix(trimmed, "ssl_certificate_key ") {
-			lines[i] = fmt.Sprintf("    ssl_certificate_key %s;", keyPath)
+			keyLine := strings.TrimPrefix(trimmed, "ssl_certificate_key ")
+			keyLine = strings.TrimSuffix(keyLine, ";")
+			keyFile = strings.TrimSpace(keyLine)
 		}
 	}
-	if err := os.WriteFile(gConf.ServerConf, []byte(strings.Join(lines, "\n")), 0644); err != nil {
-		return err
+
+	if certFile != "" {
+		if err := os.WriteFile(certFile, certData, 0644); err != nil {
+			return err
+		}
 	}
+	if keyFile != "" {
+		if err := os.WriteFile(keyFile, keyData, 0600); err != nil {
+			return err
+		}
+	}
+
 	return reloadNginx()
 }
 
