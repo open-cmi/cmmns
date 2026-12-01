@@ -41,11 +41,8 @@ func userMapToInfo(m map[string]interface{}) *ginparam.UserInfo {
 	if v, ok := m["role"].(string); ok {
 		info.Role = v
 	}
-	switch v := m["status"].(type) {
-	case int:
+	if v, ok := m["status"].(string); ok {
 		info.Status = v
-	case float64:
-		info.Status = int(v)
 	}
 	return info
 }
@@ -144,7 +141,7 @@ func ParseAuthToken(token string) (*JWTClaims, error) {
 	return nil, err
 }
 
-func GenerateAuthToken(username string, id string, email string, role string, status int, expireDay int) (string, error) {
+func GenerateAuthToken(username string, id string, email string, role string, status string, expireDay int) (string, error) {
 	nowTime := time.Now()
 	expireTime := nowTime.Add(3600 * 24 * (time.Duration)(expireDay) * time.Second)
 	issuer := "gobase"

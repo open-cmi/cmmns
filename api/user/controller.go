@@ -517,7 +517,7 @@ func CreateToken(c *gin.Context) {
 	userid, _ := user["id"].(string)
 	email, _ := user["email"].(string)
 	role, _ := user["role"].(string)
-	status, _ := user["status"].(int)
+	status, _ := user["status"].(string)
 	err := token.CreateToken(req.Name, username, userid, email, role, status, req.ExpireDay)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "create token failed"})

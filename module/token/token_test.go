@@ -8,7 +8,7 @@ import (
 )
 
 func TestGenerateToken(t *testing.T) {
-	err := CreateToken("test", "frank", "10001", "frank@163.com", "admin", 1, 1)
+	err := CreateToken("test", "frank", "10001", "frank@163.com", "admin", "online", 1)
 	if err != nil {
 		t.Errorf("user generate token failed")
 	}
@@ -30,7 +30,7 @@ func TestGenerateToken(t *testing.T) {
 	if claims.Email != "frank@163.com" {
 		t.Errorf("email is invalid")
 	}
-	if claims.Status != 1 {
+	if claims.Status != "online" {
 		t.Errorf("status is invalid")
 	}
 	if claims.Role != "admin" {
