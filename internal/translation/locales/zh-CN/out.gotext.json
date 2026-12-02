@@ -132,11 +132,6 @@
             "translation": ""
         },
         {
-            "id": "set email setting",
-            "message": "set email setting",
-            "translation": "设置邮件配置"
-        },
-        {
             "id": "set language",
             "message": "set language",
             "translation": "设置语言"
@@ -145,6 +140,11 @@
             "id": "set web service port",
             "message": "set web service port",
             "translation": "设置web服务端口"
+        },
+        {
+            "id": "upload web ssl",
+            "message": "upload web ssl",
+            "translation": ""
         },
         {
             "id": "set ssh service",
@@ -192,6 +192,11 @@
             "translation": "您的账户已被锁定，请10分钟后再试"
         },
         {
+            "id": "login",
+            "message": "login",
+            "translation": "登陆"
+        },
+        {
             "id": "username and password not match, you have {Integer} times tried left",
             "message": "username and password not match, you have {Integer} times tried left",
             "translation": "用户名密码不匹配，您还能尝试{Integer}次",
@@ -204,11 +209,6 @@
                     "argNum": 1
                 }
             ]
-        },
-        {
-            "id": "login",
-            "message": "login",
-            "translation": "登陆"
         },
         {
             "id": "logout",
@@ -324,6 +324,16 @@
             "translation": "失败"
         },
         {
+            "id": "nginx conf not found",
+            "message": "nginx conf not found",
+            "translation": ""
+        },
+        {
+            "id": "open nginx conf failed",
+            "message": "open nginx conf failed",
+            "translation": ""
+        },
+        {
             "id": "role is not existing",
             "message": "role is not existing",
             "translation": ""
@@ -368,11 +378,6 @@
                     "argNum": 2
                 }
             ]
-        },
-        {
-            "id": "ntp server should not be empty",
-            "message": "ntp server should not be empty",
-            "translation": "NTP服务器不能为空"
         },
         {
             "id": "confirm password is not same with password",

@@ -196,8 +196,8 @@ func ChangePassword(c *gin.Context) {
 		return
 	}
 
-	usermap := ginparam.GetUser(c)
-	if usermap == nil {
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil {
 		c.JSON(http.StatusOK, gin.H{
 			"ret": 1,
 			"msg": i18n.Sprintf("user is not existing"),
@@ -216,8 +216,7 @@ func ChangePassword(c *gin.Context) {
 		return
 	}
 
-	userID, _ := usermap["id"].(string)
-	if !user.VerifyPasswordByID(userID, apimsg.OldPassword) {
+	if !user.VerifyPasswordByID(userinfo.UserID, apimsg.OldPassword) {
 		c.JSON(http.StatusOK, gin.H{
 			"ret": 1,
 			"msg": i18n.Sprintf("user password verify failed"),
@@ -236,7 +235,7 @@ func ChangePassword(c *gin.Context) {
 		ah.InsertOperationLog(i18n.Sprintf("change password"), false)
 		return
 	}
-	err = user.ChangePassword(userID, apimsg.NewPassword)
+	err = user.ChangePassword(userinfo.UserID, apimsg.NewPassword)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"ret": 1,
@@ -445,8 +444,8 @@ func Create(c *gin.Context) {
 // Delete delete user
 func Delete(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
-	userMap := ginparam.GetUser(c)
-	if userMap == nil {
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil {
 		c.JSON(http.StatusOK, gin.H{
 			"ret": -1,
 			"msg": i18n.Sprintf("user is not existing"),
@@ -463,8 +462,7 @@ func Delete(c *gin.Context) {
 	}
 
 	id := apimsg.ID
-	userID, _ := userMap["id"].(string)
-	if id == userID {
+	if id == userinfo.UserID {
 		c.JSON(http.StatusOK, gin.H{
 			"ret": -1,
 			"msg": i18n.Sprintf("can't delete youself"),
@@ -473,8 +471,7 @@ func Delete(c *gin.Context) {
 		return
 	}
 
-	role, _ := userMap["role"].(string)
-	if role != "admin" {
+	if userinfo.Role != "admin" {
 		c.JSON(http.StatusOK, gin.H{
 			"ret": -1,
 			"msg": i18n.Sprintf("no permission"),
@@ -506,19 +503,14 @@ func CreateToken(c *gin.Context) {
 		return
 	}
 
-	user := ginparam.GetUser(c)
-	if user == nil {
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "user data is empty"})
 		ah.InsertOperationLog(i18n.Sprintf("create token"), false)
 		return
 	}
 
-	username, _ := user["username"].(string)
-	userid, _ := user["id"].(string)
-	email, _ := user["email"].(string)
-	role, _ := user["role"].(string)
-	status, _ := user["status"].(string)
-	err := token.CreateToken(req.Name, username, userid, email, role, status, req.ExpireDay)
+	err := token.CreateToken(req.Name, userinfo.Username, userinfo.UserID, userinfo.Email, userinfo.Role, userinfo.Status, req.ExpireDay)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "create token failed"})
 		ah.InsertOperationLog(i18n.Sprintf("create token"), false)
@@ -583,8 +575,8 @@ func ResetPassword(c *gin.Context) {
 		ah.InsertOperationLog(i18n.Sprintf("reset password"), false)
 		return
 	}
-	usermap := ginparam.GetUser(c)
-	if usermap == nil {
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil {
 		c.JSON(http.StatusOK, gin.H{
 			"ret": 1,
 			"msg": i18n.Sprintf("user is not existing"),

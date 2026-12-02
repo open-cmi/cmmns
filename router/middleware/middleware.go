@@ -52,12 +52,9 @@ func SessionMiddleware(r *gin.Engine) {
 	r.Use(func(c *gin.Context) {
 		session, _ := GetSession(c)
 
-		// Save it before we write to the response/return from the handler.
 		c.Set("session", session)
-		sessions.Save(c.Request, c.Writer)
 		user, ok := session.Values["user"]
 		if ok {
-			c.Set("user", user)
 			switch u := user.(type) {
 			case *ginparam.UserInfo:
 				ginparam.SetUserInfo(c, u)
@@ -84,13 +81,6 @@ func JWTMiddleware(r *gin.Engine) {
 			if err != nil {
 				logger.Errorf("parse auth token: %s\n", err.Error())
 			} else if claims != nil {
-				user := make(map[string]interface{})
-				user["username"] = claims.Username
-				user["id"] = claims.UserID
-				user["email"] = claims.Email
-				user["role"] = claims.Role
-				user["status"] = claims.Status
-				c.Set("user", user)
 				ginparam.SetUserInfo(c, &claims.UserInfo)
 			}
 		}
@@ -102,11 +92,9 @@ func JWTMiddleware(r *gin.Engine) {
 func AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if ginparam.GetUserInfo(c) == nil {
-			if _, exist := c.Get("user"); !exist {
-				c.String(http.StatusUnauthorized, "authenticate is required")
-				c.Abort()
-				return
-			}
+			c.String(http.StatusUnauthorized, "authenticate is required")
+			c.Abort()
+			return
 		}
 		c.Next()
 	}

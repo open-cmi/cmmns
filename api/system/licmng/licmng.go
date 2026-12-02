@@ -19,13 +19,11 @@ func QueryLicenseList(c *gin.Context) {
 
 	query := ginparam.ParseListOption(c)
 
-	userparam := ginparam.GetUser(c)
-	username := userparam["username"].(string)
-	role := userparam["role"].(string)
+	userinfo := ginparam.GetUserInfo(c)
 
 	var filter licmng.QueryFilter
-	if role != "admin" {
-		filter.User = username
+	if userinfo != nil && userinfo.Role != "admin" {
+		filter.User = userinfo.Username
 	}
 
 	customer := c.Query("customer")
@@ -88,18 +86,20 @@ func CreateLicense(c *gin.Context) {
 		return
 	}
 
-	userparam := ginparam.GetUser(c)
-	username := userparam["username"].(string)
-	role := userparam["role"].(string)
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil {
+		c.JSON(http.StatusForbidden, "")
+		return
+	}
 
 	// 如果
-	if req.Version == "enterprise" && role != "admin" {
+	if req.Version == "enterprise" && userinfo.Role != "admin" {
 		ah.InsertOperationLog(i18n.Sprintf("create enterprise license"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "no permission"})
 		return
 	}
 
-	_, err := licmng.CreateLicense(&req, username)
+	_, err := licmng.CreateLicense(&req, userinfo.Username)
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("create license"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
@@ -114,14 +114,13 @@ func CreateLicense(c *gin.Context) {
 }
 
 func DeleteLicense(c *gin.Context) {
-	userMap := ginparam.GetUser(c)
-	if userMap == nil {
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil {
 		c.JSON(http.StatusForbidden, "")
 		return
 	}
 
-	userID, _ := userMap["id"].(string)
-	usr := user.Get(userID)
+	usr := user.Get(userinfo.UserID)
 	if usr == nil {
 		c.JSON(http.StatusForbidden, "")
 		return

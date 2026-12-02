@@ -17,19 +17,19 @@ func Init() error {
 		rdbConf := rdb.GetConf()
 		host := fmt.Sprintf("%s:%d", rdbConf.Host, rdbConf.Port)
 		var err error
-		redisStore, err = redistore.NewRediStoreWithDB(100, "tcp", host, rdbConf.Password, "2")
+		redisStore, err = redistore.NewRediStoreWithDB(100, "tcp", host, rdbConf.Password, "2", []byte("cmmns"),
+			[]byte("enckey12341234567890123456789012"))
 		if err != nil {
 			logger.Error("redis store new failed\n")
 			return err
 		}
 
-		redisStore.SetKeyPrefix("koa-sess-")
 		redisStore.SetSerializer(redistore.JSONSerializer{})
 		redisStore.SetMaxAge(defaultSessionMaxAge)
 		return nil
 	}
 
-	memoryStore = memstore.NewMemStore([]byte("memorystore"),
+	memoryStore = memstore.NewMemStore([]byte("cmmns"),
 		[]byte("enckey12341234567890123456789012"))
 	memoryStore.MaxAge(defaultSessionMaxAge)
 	return nil

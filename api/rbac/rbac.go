@@ -47,8 +47,11 @@ func DeleteRole(c *gin.Context) {
 		return
 	}
 
-	user := ginparam.GetUser(c)
-	curRole, _ := user["role"].(string)
+	userinfo := ginparam.GetUserInfo(c)
+	var curRole string
+	if userinfo != nil {
+		curRole = userinfo.Role
+	}
 	if curRole == apimsg.ID {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": i18n.Sprintf("no permission")})
 		return
@@ -93,9 +96,8 @@ func CreateRole(c *gin.Context) {
 		return
 	}
 
-	user := ginparam.GetUser(c)
-	curRole, _ := user["role"].(string)
-	if curRole != "admin" {
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil || userinfo.Role != "admin" {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": i18n.Sprintf("no permission")})
 		return
 	}
@@ -124,9 +126,8 @@ func EditRole(c *gin.Context) {
 		return
 	}
 
-	user := ginparam.GetUser(c)
-	curRole, _ := user["role"].(string)
-	if curRole != "admin" {
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil || userinfo.Role != "admin" {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": i18n.Sprintf("no permission")})
 		return
 	}

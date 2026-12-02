@@ -184,13 +184,6 @@
             "fuzzy": true
         },
         {
-            "id": "set email setting",
-            "message": "set email setting",
-            "translation": "set email setting",
-            "translatorComment": "Copied from source.",
-            "fuzzy": true
-        },
-        {
             "id": "set language",
             "message": "set language",
             "translation": "set language",
@@ -201,6 +194,13 @@
             "id": "set web service port",
             "message": "set web service port",
             "translation": "set web service port",
+            "translatorComment": "Copied from source.",
+            "fuzzy": true
+        },
+        {
+            "id": "upload web ssl",
+            "message": "upload web ssl",
+            "translation": "upload web ssl",
             "translatorComment": "Copied from source.",
             "fuzzy": true
         },
@@ -268,6 +268,13 @@
             "fuzzy": true
         },
         {
+            "id": "login",
+            "message": "login",
+            "translation": "login",
+            "translatorComment": "Copied from source.",
+            "fuzzy": true
+        },
+        {
             "id": "username and password not match, you have {Integer} times tried left",
             "message": "username and password not match, you have {Integer} times tried left",
             "translation": "username and password not match, you have {Integer} times tried left",
@@ -281,13 +288,6 @@
                     "argNum": 1
                 }
             ],
-            "fuzzy": true
-        },
-        {
-            "id": "login",
-            "message": "login",
-            "translation": "login",
-            "translatorComment": "Copied from source.",
             "fuzzy": true
         },
         {
@@ -442,6 +442,20 @@
             "fuzzy": true
         },
         {
+            "id": "nginx conf not found",
+            "message": "nginx conf not found",
+            "translation": "nginx conf not found",
+            "translatorComment": "Copied from source.",
+            "fuzzy": true
+        },
+        {
+            "id": "open nginx conf failed",
+            "message": "open nginx conf failed",
+            "translation": "open nginx conf failed",
+            "translatorComment": "Copied from source.",
+            "fuzzy": true
+        },
+        {
             "id": "role is not existing",
             "message": "role is not existing",
             "translation": "role is not existing",
@@ -497,13 +511,6 @@
                     "argNum": 2
                 }
             ],
-            "fuzzy": true
-        },
-        {
-            "id": "ntp server should not be empty",
-            "message": "ntp server should not be empty",
-            "translation": "ntp server should not be empty",
-            "translatorComment": "Copied from source.",
             "fuzzy": true
         },
         {

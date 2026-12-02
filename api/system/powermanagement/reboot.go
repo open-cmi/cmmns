@@ -14,9 +14,8 @@ import (
 func Reboot(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
-	userparam := ginparam.GetUser(c)
-	role := userparam["role"].(string)
-	if role != "admin" {
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil || userinfo.Role != "admin" {
 		ah.InsertOperationLog(i18n.Sprintf("reboot system"), false)
 		c.JSON(http.StatusForbidden, "")
 		return
@@ -32,9 +31,8 @@ func Reboot(c *gin.Context) {
 
 func ShutDown(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
-	userparam := ginparam.GetUser(c)
-	role := userparam["role"].(string)
-	if role != "admin" {
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo == nil || userinfo.Role != "admin" {
 		ah.InsertOperationLog(i18n.Sprintf("shutdown system"), false)
 		c.JSON(http.StatusForbidden, "")
 		return

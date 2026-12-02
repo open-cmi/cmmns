@@ -22,9 +22,9 @@ func NewAuditHandler(c *gin.Context) *AuditLogHandler {
 	ip := c.ClientIP()
 
 	var username string
-	usermap := ginparam.GetUser(c)
-	if usermap != nil {
-		username, _ = usermap["username"].(string)
+	userinfo := ginparam.GetUserInfo(c)
+	if userinfo != nil {
+		username = userinfo.Username
 	}
 	return &AuditLogHandler{
 		IP:       ip,
