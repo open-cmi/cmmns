@@ -50,7 +50,13 @@ func userMapToInfo(m map[string]interface{}) *ginparam.UserInfo {
 // SessionMiddleware func
 func SessionMiddleware(r *gin.Engine) {
 	r.Use(func(c *gin.Context) {
-		session, _ := GetSession(c)
+		session, err := GetSession(c)
+		if err != nil {
+			logger.Errorf("get session: %s\n", err.Error())
+			c.JSON(http.StatusInternalServerError, gin.H{"ret": -1, "msg": "get session failed"})
+			c.Abort()
+			return
+		}
 
 		c.Set("session", session)
 		user, ok := session.Values["user"]
@@ -101,9 +107,7 @@ func AuthMiddleware() gin.HandlerFunc {
 }
 
 func DefaultMiddleware(r *gin.Engine) {
-	r.Use(LoggerWithConfig(LoggerConfig{
-		Logger: logger.GetLogger(),
-	}), gin.Recovery())
+	r.Use(LoggerWithConfig(LoggerConfig{}), gin.Recovery())
 }
 
 type JWTClaims struct {

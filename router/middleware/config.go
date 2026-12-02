@@ -20,7 +20,7 @@ func Init() error {
 		redisStore, err = redistore.NewRediStoreWithDB(100, "tcp", host, rdbConf.Password, "2", []byte("cmmns"),
 			[]byte("enckey12341234567890123456789012"))
 		if err != nil {
-			logger.Error("redis store new failed\n")
+			logger.Errorf("create redis store failed: %s\n", err.Error())
 			return err
 		}
 

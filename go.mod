@@ -15,7 +15,7 @@ require (
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/jordan-wright/email v4.0.1-0.20210109023952-943e75fe5223+incompatible
 	github.com/nxadm/tail v1.4.11
-	github.com/open-cmi/gobase v1.2.1-0.20261202035650-aa1f84763079
+	github.com/open-cmi/gobase v1.2.1-0.20261202164255-ac4e3e94192c
 	github.com/shirou/gopsutil/v4 v4.26.2
 	golang.org/x/text v0.43.0
 	gopkg.in/yaml.v3 v3.0.1

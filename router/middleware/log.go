@@ -35,7 +35,6 @@ type LoggerConfig struct {
 	// Optional. Default value is gin.defaultLogFormatter
 	Formatter LogFormatter
 
-	Logger logger.Feature
 	// SkipPaths is a url path array which logs are not written.
 	// Optional.
 	SkipPaths []string
@@ -159,7 +158,6 @@ func LoggerWithConfig(conf LoggerConfig) gin.HandlerFunc {
 	if formatter == nil {
 		formatter = defaultLogFormatter
 	}
-	logger := conf.Logger
 	notlogged := conf.SkipPaths
 
 	isTerm := false
