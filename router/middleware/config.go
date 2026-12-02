@@ -10,7 +10,7 @@ import (
 	"github.com/open-cmi/gobase/pkg/redistore"
 )
 
-const defaultSessionMaxAge = 3600
+const defaultSessionMaxAge = 3600 * 24
 
 func Init() error {
 	if rdb.GetClient(0) != nil {
