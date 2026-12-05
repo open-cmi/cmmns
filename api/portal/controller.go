@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/portal"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 // List returns portal product entries scanned from /opt/*/etc/eyas-portal.json
@@ -29,5 +29,5 @@ func List(c *gin.Context) {
 }
 
 func init() {
-	rbac.MustAuthAPI("portal", "GET", "/", List)
+	router.MustAuthAPI("GET", "/api/portal/v1/", List)
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/open-cmi/gobase/essential/logger"
 )
 
-func watchJournal() bool {
+func WatchJournal() bool {
 	j, err := sdjournal.NewJournal()
 	if err != nil {
 		logger.Debugf("open systemd journal failed: %s\n", err.Error())

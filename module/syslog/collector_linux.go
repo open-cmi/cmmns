@@ -80,7 +80,7 @@ func resolveSyslogFile() string {
 }
 
 func watchSyslog() {
-	if watchJournal() {
+	if WatchJournal() {
 		return
 	}
 

@@ -13,16 +13,16 @@ func Set(key string, value string) error {
 		return errors.New("database not initialized")
 	}
 
-	sqlStatement := `
+	sqlStatement := db.Rebind(`
 		INSERT INTO k_v_table (key, value)
-		VALUES ($1, $2)
+		VALUES (?, ?)
 		ON CONFLICT (key) DO UPDATE
-		SET value = $2;
-	`
+		SET value = EXCLUDED.value;
+	`)
 
 	_, err := db.Exec(sqlStatement, key, value)
 	if err != nil {
-		logger.Errorf("failed to set key-value pair: %w", err)
+		logger.Errorf("dbkv: failed to set key %s: %s", key, err.Error())
 		return err
 	}
 

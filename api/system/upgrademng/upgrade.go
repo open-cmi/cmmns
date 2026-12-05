@@ -7,8 +7,9 @@ import (
 	"path/filepath"
 
 	"github.com/gin-gonic/gin"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/system/upgrademng"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 	"github.com/open-cmi/gobase/pkg/eyas"
 )
 
@@ -76,10 +77,11 @@ func StartUpgrade(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "POST", "/upgrade-mng/upload-upgrade-package/", UploadPackage,
-		rbac.PermCode("cmmns:upgrade", rbac.PermWrite),
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("POST", "/upgrade-mng/upload-upgrade-package/", UploadPackage,
+		role.PermCode("cmmns:upgrade", role.PermWrite),
 	)
-	rbac.OptionAuthAPI("system", "POST", "/upgrade-mng/upgrade-start/", StartUpgrade,
-		rbac.PermCode("cmmns:upgrade", rbac.PermWrite),
+	g.OptionAuthAPI("POST", "/upgrade-mng/upgrade-start/", StartUpgrade,
+		role.PermCode("cmmns:upgrade", role.PermWrite),
 	)
 }

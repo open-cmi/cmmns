@@ -5,11 +5,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/wac"
 	"github.com/open-cmi/cmmns/module/wac/blacklist"
 	"github.com/open-cmi/cmmns/module/wac/whitelist"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
@@ -199,21 +200,21 @@ func ListBlacklist(c *gin.Context) {
 }
 
 func init() {
-	rbac.RegisterMustAuthRouter("wac", "/api/wac/v1/")
-	rbac.MustAuthAPI("wac", "GET", "/", GetWAC, rbac.PermCode("cmmns:security_setting", rbac.PermView))
-	rbac.MustAuthAPI("wac", "POST", "/", SetWAC, rbac.PermCode("cmmns:security_setting", rbac.PermWrite))
+	g := router.Group("/api/wac/v1/")
+	g.MustAuthAPI("GET", "/", GetWAC, role.PermCode("cmmns:security_setting", role.PermView))
+	g.MustAuthAPI("POST", "/", SetWAC, role.PermCode("cmmns:security_setting", role.PermWrite))
 
-	rbac.MustAuthAPI("wac", "POST", "/blacklist/add/", AddBlacklist, rbac.PermCode("cmmns:security_setting", rbac.PermWrite))
-	rbac.MustAuthAPI("wac", "POST", "/blacklist/delete/", DelBlacklist,
-		rbac.PermCode("cmmns:security_setting", rbac.PermDelete),
-		rbac.PermCode("cmmns:security_setting", rbac.PermWrite),
+	g.MustAuthAPI("POST", "/blacklist/add/", AddBlacklist, role.PermCode("cmmns:security_setting", role.PermWrite))
+	g.MustAuthAPI("POST", "/blacklist/delete/", DelBlacklist,
+		role.PermCode("cmmns:security_setting", role.PermDelete),
+		role.PermCode("cmmns:security_setting", role.PermWrite),
 	)
-	rbac.MustAuthAPI("wac", "GET", "/blacklist/", ListBlacklist, rbac.PermCode("cmmns:security_setting", rbac.PermView))
+	g.MustAuthAPI("GET", "/blacklist/", ListBlacklist, role.PermCode("cmmns:security_setting", role.PermView))
 
-	rbac.MustAuthAPI("wac", "POST", "/whitelist/add/", AddWhitelist, rbac.PermCode("cmmns:security_setting", rbac.PermWrite))
-	rbac.MustAuthAPI("wac", "POST", "/whitelist/delete/", DelWhitelist,
-		rbac.PermCode("cmmns:security_setting", rbac.PermDelete),
-		rbac.PermCode("cmmns:security_setting", rbac.PermWrite),
+	g.MustAuthAPI("POST", "/whitelist/add/", AddWhitelist, role.PermCode("cmmns:security_setting", role.PermWrite))
+	g.MustAuthAPI("POST", "/whitelist/delete/", DelWhitelist,
+		role.PermCode("cmmns:security_setting", role.PermDelete),
+		role.PermCode("cmmns:security_setting", role.PermWrite),
 	)
-	rbac.MustAuthAPI("wac", "GET", "/whitelist/", ListWhitelist, rbac.PermCode("cmmns:security_setting", rbac.PermView))
+	g.MustAuthAPI("GET", "/whitelist/", ListWhitelist, role.PermCode("cmmns:security_setting", role.PermView))
 }

@@ -1,4 +1,4 @@
-package setting
+package license
 
 import (
 	"io"
@@ -8,10 +8,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
 	"github.com/open-cmi/cmmns/module/license"
-	"github.com/open-cmi/cmmns/module/rbac"
-	"github.com/open-cmi/gobase/essential/events"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/logger"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func GetLicenseInfo(c *gin.Context) {
@@ -26,7 +26,12 @@ func GetLicenseInfo(c *gin.Context) {
 
 func UploadLicenseFile(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
-	file, _ := c.FormFile("file")
+	file, err := c.FormFile("file")
+	if err != nil || file == nil {
+		ah.InsertOperationLog(i18n.Sprintf("upload license file"), false)
+		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "license file is required"})
+		return
+	}
 	src, err := file.Open()
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("upload license file"), false)
@@ -41,7 +46,6 @@ func UploadLicenseFile(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}
-	os.Remove(file.Filename)
 	err = license.VerifyLicenseContent(string(content))
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("upload license file"), false)
@@ -49,7 +53,7 @@ func UploadLicenseFile(c *gin.Context) {
 		return
 	}
 	dst := license.GetLicensePath()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_RDWR, 0600)
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_RDWR|os.O_TRUNC, 0600)
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("upload license file"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
@@ -65,7 +69,8 @@ func UploadLicenseFile(c *gin.Context) {
 	}
 
 	ah.InsertOperationLog(i18n.Sprintf("upload license file"), true)
-	events.Notify("check-license-valid", nil)
+
+	go license.CheckLicenseValid()
 	c.JSON(http.StatusOK, gin.H{
 		"ret": 0,
 		"msg": "",
@@ -127,10 +132,11 @@ func CheckLicense(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "GET", "/license/", GetLicenseInfo, rbac.PermCode("cmmns:license", rbac.PermView))
-	rbac.OptionAuthAPI("system", "GET", "/license/check/", CheckLicense)
-	rbac.OptionAuthAPI("system", "POST", "/license/upload/", UploadLicenseFile,
-		rbac.PermCode("cmmns:license", rbac.PermImport),
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("GET", "/license/", GetLicenseInfo, role.PermCode("cmmns:license", role.PermView))
+	g.OptionAuthAPI("GET", "/license/check/", CheckLicense)
+	g.OptionAuthAPI("POST", "/license/upload/", UploadLicenseFile,
+		role.PermCode("cmmns:license", role.PermImport),
 	)
-	rbac.OptionAuthAPI("system", "POST", "/license/product-serial/", SetProductSerial, rbac.PermCode("cmmns:license", rbac.PermWrite))
+	g.OptionAuthAPI("POST", "/license/product-serial/", SetProductSerial, role.PermCode("cmmns:license", role.PermWrite))
 }

@@ -1,11 +1,11 @@
 package captcha
 
 import (
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func init() {
-	rbac.RegisterUnauthRouter("captcha", "/api/captcha/v1")
-	rbac.UnauthAPI("captcha", "GET", "/", GetID)
-	rbac.UnauthAPI("captcha", "GET", "/:id", GetPic)
+	g := router.Group("/api/captcha/v1")
+	g.UnauthAPI("GET", "/", GetID)
+	g.UnauthAPI("GET", "/:id", GetPic)
 }

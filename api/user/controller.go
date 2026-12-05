@@ -13,16 +13,16 @@ import (
 
 	"github.com/dchest/captcha"
 	"github.com/go-redis/redis/v8"
-	"github.com/gorilla/sessions"
-	"github.com/open-cmi/cmmns/module/token"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/rdb"
+	authsession "github.com/open-cmi/gobase/essential/webserver/auth/session"
 	"github.com/open-cmi/gobase/pkg/ginparam"
 
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/user"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 
 	"github.com/gin-gonic/gin"
 )
@@ -306,7 +306,7 @@ func Login(c *gin.Context) {
 	}
 
 	// 验证验证码的有效性
-	if !apimsg.IgnoreCaptcha && !captcha.VerifyString(apimsg.CaptchaID, apimsg.Captcha) {
+	if !captcha.VerifyString(apimsg.CaptchaID, apimsg.Captcha) {
 		c.JSON(http.StatusOK, gin.H{"ret": -2, "msg": "captcha is incorrect"})
 		return
 	}
@@ -371,16 +371,14 @@ func Login(c *gin.Context) {
 	}
 
 	var perms []string = []string{}
-	perms, _ = rbac.GetRolePerms(userinfo.Role)
+	perms, _ = role.GetRolePerms(userinfo.Role)
 	if perms == nil {
 		perms = []string{}
 	}
 	userinfo.Perms = perms
 
-	s, _ := c.Get("session")
-	session, ok := s.(*sessions.Session)
-	if ok {
-		session.Values["user"] = map[string]interface{}{
+	if sess, err := authsession.Get(c.Request); err == nil && sess != nil {
+		sess.Values["user"] = map[string]interface{}{
 			"username": userinfo.UserName,
 			"id":       userinfo.ID,
 			"email":    userinfo.Email,
@@ -389,7 +387,7 @@ func Login(c *gin.Context) {
 			"perms":    perms,
 		}
 		// if handler change session, save it
-		session.Save(c.Request, c.Writer)
+		_ = sess.Save(c.Request, c.Writer)
 	}
 
 	// 写日志操作
@@ -405,15 +403,14 @@ func Login(c *gin.Context) {
 }
 
 func Logout(c *gin.Context) {
-	sess, _ := c.Get("session")
-	session := sess.(*sessions.Session)
-
 	ah := auditlog.NewAuditHandler(c)
 	ah.InsertOperationLog(i18n.Sprintf("logout"), true)
 
-	session.Options.MaxAge = -1 // aged
-	delete(session.Values, "user")
-	session.Save(c.Request, c.Writer)
+	if sess, err := authsession.Get(c.Request); err == nil && sess != nil {
+		sess.Options.MaxAge = -1 // aged
+		delete(sess.Values, "user")
+		_ = sess.Save(c.Request, c.Writer)
+	}
 
 	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": ""})
 }
@@ -494,59 +491,6 @@ func Delete(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": ""})
 }
 
-func CreateToken(c *gin.Context) {
-	ah := auditlog.NewAuditHandler(c)
-	var req token.CreateTokenRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
-		ah.InsertOperationLog(i18n.Sprintf("create token"), false)
-		return
-	}
-
-	userinfo := ginparam.GetUserInfo(c)
-	if userinfo == nil {
-		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "user data is empty"})
-		ah.InsertOperationLog(i18n.Sprintf("create token"), false)
-		return
-	}
-
-	err := token.CreateToken(req.Name, userinfo.Username, userinfo.UserID, userinfo.Email, userinfo.Role, userinfo.Status, req.ExpireDay)
-	if err != nil {
-		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "create token failed"})
-		ah.InsertOperationLog(i18n.Sprintf("create token"), false)
-		return
-	}
-	m := token.GetTokenRecord(req.Name)
-	if m == nil {
-		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "get token failed"})
-		ah.InsertOperationLog(i18n.Sprintf("get token"), false)
-		return
-	}
-
-	ah.InsertOperationLog(i18n.Sprintf("create token"), true)
-	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": "", "token": m.Token})
-}
-
-func DeleteToken(c *gin.Context) {
-	ah := auditlog.NewAuditHandler(c)
-
-	var req token.DeleteTokenRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
-		ah.InsertOperationLog(i18n.Sprintf("delete token"), false)
-		return
-	}
-
-	err := token.DeleteAuthToken(req.Name)
-	if err != nil {
-		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "delete token failed"})
-		ah.InsertOperationLog(i18n.Sprintf("delete token"), false)
-		return
-	}
-	ah.InsertOperationLog(i18n.Sprintf("delete token"), true)
-	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": ""})
-}
-
 func Edit(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
@@ -595,50 +539,22 @@ func ResetPassword(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": ""})
 }
 
-func QueryTokenList(c *gin.Context) {
-	query := ginparam.ParseListOption(c)
-
-	count, tokens, err := token.QueryTokenList(&query)
-	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"ret": 1,
-			"msg": i18n.Sprintf("list tokens failed"),
-		})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"ret": 0,
-		"msg": "",
-		"data": map[string]interface{}{
-			"count":   count,
-			"results": tokens,
-		},
-	})
-}
-
 // v1 user适用于普通的后台管理系统，用户由管理员创建管理，不支持自注册用户
 func init() {
-	rbac.RegisterMustAuthRouter("user", "/api/user/v1")
+	g := router.Group("/api/user/v1")
 
 	// user manager
-	rbac.MustAuthAPI("user", "GET", "/", List, rbac.PermCode("cmmns:user", rbac.PermView))
-	rbac.MustAuthAPI("user", "POST", "/", Create, rbac.PermCode("cmmns:user", rbac.PermWrite))
-	rbac.MustAuthAPI("user", "POST", "/reset-passwd/", ResetPassword, rbac.PermCode("cmmns:user", rbac.PermWrite))
-	rbac.MustAuthAPI("user", "GET", "/:id", Get, rbac.PermCode("cmmns:user", rbac.PermView))
-	rbac.MustAuthAPI("user", "POST", "/edit/", Edit, rbac.PermCode("cmmns:user", rbac.PermWrite))
-	rbac.MustAuthAPI("user", "POST", "/delete/", Delete, rbac.PermCode("cmmns:user", rbac.PermDelete))
-
-	// api token
-	rbac.MustAuthAPI("user", "POST", "/jwt-token/", CreateToken, rbac.PermCode("cmmns:token", rbac.PermWrite))
-	rbac.MustAuthAPI("user", "POST", "/jwt-token/delete/", DeleteToken, rbac.PermCode("cmmns:token", rbac.PermDelete))
-	rbac.MustAuthAPI("user", "GET", "/jwt-token/", QueryTokenList, rbac.PermCode("cmmns:token", rbac.PermView))
+	g.MustAuthAPI("GET", "/", List, role.PermCode("cmmns:user", role.PermView))
+	g.MustAuthAPI("POST", "/", Create, role.PermCode("cmmns:user", role.PermWrite))
+	g.MustAuthAPI("POST", "/reset-passwd/", ResetPassword, role.PermCode("cmmns:user", role.PermWrite))
+	g.MustAuthAPI("GET", "/:id", Get, role.PermCode("cmmns:user", role.PermView))
+	g.MustAuthAPI("POST", "/edit/", Edit, role.PermCode("cmmns:user", role.PermWrite))
+	g.MustAuthAPI("POST", "/delete/", Delete, role.PermCode("cmmns:user", role.PermDelete))
 
 	// mine
-	rbac.MustAuthAPI("user", "GET", "/checkauth/", CheckAuth)
-	rbac.MustAuthAPI("user", "POST", "/change-passwd/", ChangePassword)
-	rbac.MustAuthAPI("user", "POST", "/logout/", Logout)
+	g.MustAuthAPI("GET", "/checkauth/", CheckAuth)
+	g.MustAuthAPI("POST", "/change-passwd/", ChangePassword)
+	g.MustAuthAPI("POST", "/logout/", Logout)
 
-	rbac.RegisterUnauthRouter("user", "/api/user/v1")
-	rbac.UnauthAPI("user", "POST", "/login/", Login)
+	g.UnauthAPI("POST", "/login/", Login)
 }

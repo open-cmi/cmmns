@@ -7,8 +7,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
 	"github.com/open-cmi/cmmns/module/infra/nginx"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func GetServiceSetting(c *gin.Context) {
@@ -93,7 +94,8 @@ func UploadWebSSL(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "POST", "/service/web-setting/", SetServiceSetting, rbac.PermCode("cmmns:service_setting", rbac.PermWrite))
-	rbac.OptionAuthAPI("system", "GET", "/service/web-setting/", GetServiceSetting, rbac.PermCode("cmmns:service_setting", rbac.PermView))
-	rbac.OptionAuthAPI("system", "POST", "/service/web-setting/ssl/", UploadWebSSL, rbac.PermCode("cmmns:service_setting", rbac.PermWrite))
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("POST", "/service/web-setting/", SetServiceSetting, role.PermCode("cmmns:service_setting", role.PermWrite))
+	g.OptionAuthAPI("GET", "/service/web-setting/", GetServiceSetting, role.PermCode("cmmns:service_setting", role.PermView))
+	g.OptionAuthAPI("POST", "/service/web-setting/ssl/", UploadWebSSL, role.PermCode("cmmns:service_setting", role.PermWrite))
 }

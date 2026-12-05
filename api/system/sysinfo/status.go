@@ -4,8 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/system"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func GetSystemStatusInfo(c *gin.Context) {
@@ -18,8 +19,9 @@ func GetSystemStatusInfo(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "GET", "/system-status/", GetSystemStatusInfo,
-		rbac.PermCode("cmmns:sysinfo", rbac.PermView),
-		rbac.PermCode("cmmns:status", rbac.PermView),
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("GET", "/system-status/", GetSystemStatusInfo,
+		role.PermCode("cmmns:sysinfo", role.PermView),
+		role.PermCode("cmmns:status", role.PermView),
 	)
 }

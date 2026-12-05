@@ -20,9 +20,8 @@ type CreateMsg struct {
 type LoginMsg struct {
 	UserName      string `json:"username"`
 	Password      string `json:"password"`
-	Captcha       string `json:"captcha,omitempty"`
-	CaptchaID     string `json:"captchaid,omitempty"`
-	IgnoreCaptcha bool   `json:"ignore_captcha,omitempty"`
+	Captcha   string `json:"captcha,omitempty"`
+	CaptchaID string `json:"captchaid,omitempty"`
 }
 
 type EditMsg struct {

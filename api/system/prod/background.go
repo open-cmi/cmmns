@@ -8,9 +8,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/system/prod"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 const maxBackgroundSize = 5 * 1024 * 1024 // 5MB
@@ -91,7 +92,8 @@ func DeleteBackground(c *gin.Context) {
 }
 
 func init() {
-	rbac.UnauthAPI("system", "GET", "/prod/background/", GetBackground)
-	rbac.OptionAuthAPI("system", "POST", "/prod/background/upload/", UploadBackground, rbac.PermCode("cmmns:prodinfo", rbac.PermWrite))
-	rbac.OptionAuthAPI("system", "DELETE", "/prod/background/", DeleteBackground, rbac.PermCode("cmmns:prodinfo", rbac.PermWrite))
+	g := router.Group("/api/system/v1")
+	g.UnauthAPI("GET", "/prod/background/", GetBackground)
+	g.OptionAuthAPI("POST", "/prod/background/upload/", UploadBackground, role.PermCode("cmmns:prodinfo", role.PermWrite))
+	g.OptionAuthAPI("DELETE", "/prod/background/", DeleteBackground, role.PermCode("cmmns:prodinfo", role.PermWrite))
 }

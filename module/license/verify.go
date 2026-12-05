@@ -13,10 +13,11 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/open-cmi/cmmns/module/licmng"
-	"github.com/open-cmi/gobase/essential/events"
+	"github.com/open-cmi/cmmns/pkg/licensev2"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/ticker"
 	"github.com/open-cmi/gobase/initial"
@@ -31,6 +32,10 @@ func VerifySigned(origin string, signed string) error {
 	}
 
 	pubPem, _ := pem.Decode(pub)
+	if pubPem == nil {
+		logger.Errorf("Unable to decode RSA public key PEM")
+		return errors.New("invalid public key pem")
+	}
 	var pubPemBytes []byte
 	if pubPem.Type != "PUBLIC KEY" {
 		logger.Errorf("RSA private key is of the wrong type :%s", pubPem.Type)
@@ -50,7 +55,7 @@ func VerifySigned(origin string, signed string) error {
 	var ok bool
 	publicKey, ok = parsedKey.(*rsa.PublicKey)
 	if !ok {
-		logger.Errorf("Unable to parse RSA public key: %s", err.Error())
+		logger.Errorf("Unable to parse RSA public key: key is not RSA")
 		return errors.New("pub key is not rsa public key")
 	}
 
@@ -78,6 +83,14 @@ func VerifySigned(origin string, signed string) error {
 }
 
 func VerifyLicenseContent(content string) error {
+	if licensev2.IsV2(content) {
+		_, err := VerifyV2LicenseContent(content)
+		return err
+	}
+	if !IsV1Allowed() {
+		return errors.New("v1 license is disabled, please use v2 license")
+	}
+
 	arr := strings.Split(content, "\n")
 	if len(arr) < 2 {
 		return errors.New("license format is invalid")
@@ -126,39 +139,52 @@ func VerifyLicenseContent(content string) error {
 	return nil
 }
 
-var gLicenseVerifyError error = nil
+var (
+	gLicenseMu          sync.RWMutex
+	gLicenseVerifyError error = nil
+)
+
+func setLicenseVerifyError(err error) {
+	gLicenseMu.Lock()
+	gLicenseVerifyError = err
+	gLicenseMu.Unlock()
+}
 
 func LicenseCheckError() error {
 	if gConf.Ignore {
 		return nil
 	}
-	return gLicenseVerifyError
+	gLicenseMu.RLock()
+	err := gLicenseVerifyError
+	gLicenseMu.RUnlock()
+	return err
 }
 
 func CheckLicenseValid() {
 	licFile := GetLicensePath()
 	rd, err := os.Open(licFile)
 	if err != nil {
-		gLicenseVerifyError = fmt.Errorf("open license file failed")
+		setLicenseVerifyError(fmt.Errorf("open license file failed"))
 		logger.Errorf("license file open failed: %s\n", err.Error())
 		return
 	}
+	defer rd.Close()
 
 	content, err := io.ReadAll(rd)
 	if err != nil {
-		gLicenseVerifyError = fmt.Errorf("read license file failed")
+		setLicenseVerifyError(fmt.Errorf("read license file failed"))
 		logger.Errorf("license file real failed: %s\n", err.Error())
 		return
 	}
 
 	err = VerifyLicenseContent(string(content))
 	if err != nil {
-		gLicenseVerifyError = err
+		setLicenseVerifyError(err)
 		logger.Errorf("license file check expired or invalid: %s\n", err.Error())
 		return
 	}
 
-	gLicenseVerifyError = nil
+	setLicenseVerifyError(nil)
 }
 
 func Init() error {
@@ -167,10 +193,6 @@ func Init() error {
 }
 
 func init() {
-	events.Register("check-license-valid", func(string, interface{}) {
-		CheckLicenseValid()
-	})
-
 	ticker.Register("license-verify-ticker", "0 */5 * * * *", func(name string, data interface{}) {
 		CheckLicenseValid()
 	}, nil)

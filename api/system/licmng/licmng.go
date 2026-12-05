@@ -8,9 +8,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
 	"github.com/open-cmi/cmmns/module/licmng"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/user"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
@@ -232,10 +233,11 @@ func GetMonthlyStatistics(c *gin.Context) {
 }
 
 func init() {
-	rbac.MustAuthAPI("system", "GET", "/licmng/", QueryLicenseList, rbac.PermCode("licmng", rbac.PermView), rbac.PermCode("licmng:dashboard", rbac.PermView))
-	rbac.MustAuthAPI("system", "GET", "/licmng/statistics/", GetStatistics, rbac.PermCode("licmng:dashboard", rbac.PermView))
-	rbac.MustAuthAPI("system", "GET", "/licmng/monthly-statistics/", GetMonthlyStatistics, rbac.PermCode("licmng:dashboard", rbac.PermView))
-	rbac.MustAuthAPI("system", "POST", "/licmng/", CreateLicense, rbac.PermCode("licmng", rbac.PermWrite))
-	rbac.MustAuthAPI("system", "GET", "/licmng/download/", DownloadLicense, rbac.PermCode("licmng", rbac.PermExport))
-	rbac.MustAuthAPI("system", "DELETE", "/licmng/:id", DeleteLicense, rbac.PermCode("licmng", rbac.PermDelete))
+	g := router.Group("/api/system/v1")
+	g.MustAuthAPI("GET", "/licmng/", QueryLicenseList, role.PermCode("licmng", role.PermView), role.PermCode("licmng:dashboard", role.PermView))
+	g.MustAuthAPI("GET", "/licmng/statistics/", GetStatistics, role.PermCode("licmng:dashboard", role.PermView))
+	g.MustAuthAPI("GET", "/licmng/monthly-statistics/", GetMonthlyStatistics, role.PermCode("licmng:dashboard", role.PermView))
+	g.MustAuthAPI("POST", "/licmng/", CreateLicense, role.PermCode("licmng", role.PermWrite))
+	g.MustAuthAPI("GET", "/licmng/download/", DownloadLicense, role.PermCode("licmng", role.PermExport))
+	g.MustAuthAPI("DELETE", "/licmng/:id", DeleteLicense, role.PermCode("licmng", role.PermDelete))
 }

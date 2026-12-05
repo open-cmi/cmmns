@@ -7,10 +7,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
 	"github.com/open-cmi/cmmns/module/infra/time"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/system/locale"
 	"github.com/open-cmi/cmmns/module/system/prod"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func SetProdBasisInfo(c *gin.Context) {
@@ -91,7 +92,8 @@ func GetProdBasisInfo(c *gin.Context) {
 }
 
 func init() {
-	rbac.UnauthAPI("system", "GET", "/prod/basis/", GetProdBasisInfo)
-	rbac.OptionAuthAPI("system", "POST", "/prod/basis/", SetProdBasisInfo, rbac.PermCode("cmmns:prodinfo", rbac.PermWrite))
-	rbac.OptionAuthAPI("system", "DELETE", "/prod/basis/", ResetProdBasisInfo, rbac.PermCode("cmmns:prodinfo", rbac.PermWrite))
+	g := router.Group("/api/system/v1")
+	g.UnauthAPI("GET", "/prod/basis/", GetProdBasisInfo)
+	g.OptionAuthAPI("POST", "/prod/basis/", SetProdBasisInfo, role.PermCode("cmmns:prodinfo", role.PermWrite))
+	g.OptionAuthAPI("DELETE", "/prod/basis/", ResetProdBasisInfo, role.PermCode("cmmns:prodinfo", role.PermWrite))
 }

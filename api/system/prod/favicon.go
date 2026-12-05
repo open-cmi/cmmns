@@ -8,9 +8,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/system/prod"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 const maxFaviconSize = 512 * 1024 // 512KB
@@ -90,7 +91,8 @@ func DeleteFavicon(c *gin.Context) {
 }
 
 func init() {
-	rbac.UnauthAPI("system", "GET", "/prod/favicon/", GetFavicon)
-	rbac.OptionAuthAPI("system", "POST", "/prod/favicon/upload/", UploadFavicon, rbac.PermCode("cmmns:prodinfo", rbac.PermWrite))
-	rbac.OptionAuthAPI("system", "DELETE", "/prod/favicon/", DeleteFavicon, rbac.PermCode("cmmns:prodinfo", rbac.PermWrite))
+	g := router.Group("/api/system/v1")
+	g.UnauthAPI("GET", "/prod/favicon/", GetFavicon)
+	g.OptionAuthAPI("POST", "/prod/favicon/upload/", UploadFavicon, role.PermCode("cmmns:prodinfo", role.PermWrite))
+	g.OptionAuthAPI("DELETE", "/prod/favicon/", DeleteFavicon, role.PermCode("cmmns:prodinfo", role.PermWrite))
 }

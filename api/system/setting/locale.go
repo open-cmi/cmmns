@@ -5,9 +5,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
 	"github.com/open-cmi/cmmns/module/system/locale"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func ChangeLang(c *gin.Context) {
@@ -39,6 +39,7 @@ func GetLang(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "PUT", "/locale/", ChangeLang)
-	rbac.OptionAuthAPI("system", "GET", "/locale/", GetLang)
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("PUT", "/locale/", ChangeLang)
+	g.OptionAuthAPI("GET", "/locale/", GetLang)
 }

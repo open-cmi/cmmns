@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jameskeane/bcrypt"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
@@ -120,7 +120,7 @@ func Create(req *CreateMsg) (err error) {
 		return errors.New(i18n.Sprintf("username is existing"))
 	}
 
-	rm := rbac.GetByName(req.Role)
+	rm := role.GetByName(req.Role)
 	if rm == nil {
 		return errors.New(i18n.Sprintf("role is not existing"))
 	}
@@ -150,7 +150,7 @@ func Edit(req *EditMsg) error {
 		return errors.New("username is not existing")
 	}
 
-	rm := rbac.GetByName(req.Role)
+	rm := role.GetByName(req.Role)
 	if rm == nil {
 		return errors.New(i18n.Sprintf("role is not existing"))
 	}

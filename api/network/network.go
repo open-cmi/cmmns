@@ -6,8 +6,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
 	"github.com/open-cmi/cmmns/module/network"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func SetNetwork(c *gin.Context) {
@@ -109,11 +110,11 @@ func GetAvailableManagementInterface(c *gin.Context) {
 }
 
 func init() {
-	rbac.RegisterMustAuthRouter("network", "/api/network/v1/")
-	rbac.MustAuthAPI("network", "GET", "/", GetNetwork, rbac.PermCode("cmmns:network", rbac.PermView))
-	rbac.MustAuthAPI("network", "POST", "/", SetNetwork, rbac.PermCode("cmmns:network", rbac.PermWrite))
-	rbac.MustAuthAPI("network", "GET", "/status/", GetNetworkStatus, rbac.PermCode("cmmns:network", rbac.PermView))
-	rbac.MustAuthAPI("network", "POST", "/blinking/", BlinkingNetworkInterface, rbac.PermCode("cmmns:network", rbac.PermWrite))
-	rbac.MustAuthAPI("network", "POST", "/management-interface/", SetManagementInterface, rbac.PermCode("cmmns:network", rbac.PermWrite))
-	rbac.MustAuthAPI("network", "GET", "/available-management-interface/", GetAvailableManagementInterface, rbac.PermCode("cmmns:network", rbac.PermView))
+	g := router.Group("/api/network/v1/")
+	g.MustAuthAPI("GET", "/", GetNetwork, role.PermCode("cmmns:network", role.PermView))
+	g.MustAuthAPI("POST", "/", SetNetwork, role.PermCode("cmmns:network", role.PermWrite))
+	g.MustAuthAPI("GET", "/status/", GetNetworkStatus, role.PermCode("cmmns:network", role.PermView))
+	g.MustAuthAPI("POST", "/blinking/", BlinkingNetworkInterface, role.PermCode("cmmns:network", role.PermWrite))
+	g.MustAuthAPI("POST", "/management-interface/", SetManagementInterface, role.PermCode("cmmns:network", role.PermWrite))
+	g.MustAuthAPI("GET", "/available-management-interface/", GetAvailableManagementInterface, role.PermCode("cmmns:network", role.PermView))
 }

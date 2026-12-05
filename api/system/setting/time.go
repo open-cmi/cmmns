@@ -6,8 +6,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
 	"github.com/open-cmi/cmmns/module/infra/time"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func GetNtpSetting(c *gin.Context) {
@@ -45,7 +46,8 @@ func SetTimeSetting(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "GET", "/time-setting/", GetNtpSetting, rbac.PermCode("cmmns:time_setting", rbac.PermView))
-	rbac.OptionAuthAPI("system", "POST", "/time-setting/", SetTimeSetting, rbac.PermCode("cmmns:time_setting", rbac.PermWrite))
-	rbac.OptionAuthAPI("system", "GET", "/time-setting/tz/", GetTimeZoneList, rbac.PermCode("cmmns:time_setting", rbac.PermView))
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("GET", "/time-setting/", GetNtpSetting, role.PermCode("cmmns:time_setting", role.PermView))
+	g.OptionAuthAPI("POST", "/time-setting/", SetTimeSetting, role.PermCode("cmmns:time_setting", role.PermWrite))
+	g.OptionAuthAPI("GET", "/time-setting/tz/", GetTimeZoneList, role.PermCode("cmmns:time_setting", role.PermView))
 }

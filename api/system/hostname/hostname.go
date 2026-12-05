@@ -5,9 +5,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/system/hostname"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func SetHostname(c *gin.Context) {
@@ -35,5 +36,6 @@ func SetHostname(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "POST", "/hostname/", SetHostname, rbac.PermCode("cmmns:sysinfo", rbac.PermWrite))
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("POST", "/hostname/", SetHostname, role.PermCode("cmmns:sysinfo", role.PermWrite))
 }

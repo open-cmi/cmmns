@@ -5,9 +5,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/system/powermanagement"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func ListSchedules(c *gin.Context) {
@@ -60,10 +61,11 @@ func DeleteSchedule(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "GET", "/power-management/schedule/", ListSchedules, rbac.PermCode("cmmns:power_management", rbac.PermView))
-	rbac.OptionAuthAPI("system", "POST", "/power-management/schedule/", CreateSchedule, rbac.PermCode("cmmns:power_management", rbac.PermWrite))
-	rbac.OptionAuthAPI("system", "POST", "/power-management/schedule/delete/", DeleteSchedule,
-		rbac.PermCode("cmmns:power_management", rbac.PermDelete),
-		rbac.PermCode("cmmns:power_management", rbac.PermWrite),
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("GET", "/power-management/schedule/", ListSchedules, role.PermCode("cmmns:power_management", role.PermView))
+	g.OptionAuthAPI("POST", "/power-management/schedule/", CreateSchedule, role.PermCode("cmmns:power_management", role.PermWrite))
+	g.OptionAuthAPI("POST", "/power-management/schedule/delete/", DeleteSchedule,
+		role.PermCode("cmmns:power_management", role.PermDelete),
+		role.PermCode("cmmns:power_management", role.PermWrite),
 	)
 }

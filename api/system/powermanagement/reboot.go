@@ -6,8 +6,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
@@ -47,6 +48,7 @@ func ShutDown(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "POST", "/power-management/reboot/", Reboot, rbac.PermCode("cmmns:power_management", rbac.PermWrite))
-	rbac.OptionAuthAPI("system", "POST", "/power-management/shutdown/", ShutDown, rbac.PermCode("cmmns:power_management", rbac.PermWrite))
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("POST", "/power-management/reboot/", Reboot, role.PermCode("cmmns:power_management", role.PermWrite))
+	g.OptionAuthAPI("POST", "/power-management/shutdown/", ShutDown, role.PermCode("cmmns:power_management", role.PermWrite))
 }

@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 	"github.com/open-cmi/gobase/pkg/dev"
 )
 
@@ -14,5 +14,6 @@ func GetDeviceInfo(c *gin.Context) {
 }
 
 func init() {
-	rbac.UnauthAPI("system", "GET", "/mcode/", GetDeviceInfo)
+	g := router.Group("/api/system/v1")
+	g.UnauthAPI("GET", "/mcode/", GetDeviceInfo)
 }

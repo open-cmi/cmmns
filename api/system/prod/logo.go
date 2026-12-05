@@ -8,9 +8,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/system/prod"
 	"github.com/open-cmi/gobase/essential/i18n"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 const maxLogoSize = 2 * 1024 * 1024 // 2MB
@@ -92,7 +93,8 @@ func DeleteLogo(c *gin.Context) {
 }
 
 func init() {
-	rbac.UnauthAPI("system", "GET", "/prod/logo/", GetLogo)
-	rbac.OptionAuthAPI("system", "POST", "/prod/logo/upload/", UploadLogo, rbac.PermCode("cmmns:prodinfo", rbac.PermWrite))
-	rbac.OptionAuthAPI("system", "DELETE", "/prod/logo/", DeleteLogo, rbac.PermCode("cmmns:prodinfo", rbac.PermWrite))
+	g := router.Group("/api/system/v1")
+	g.UnauthAPI("GET", "/prod/logo/", GetLogo)
+	g.OptionAuthAPI("POST", "/prod/logo/upload/", UploadLogo, role.PermCode("cmmns:prodinfo", role.PermWrite))
+	g.OptionAuthAPI("DELETE", "/prod/logo/", DeleteLogo, role.PermCode("cmmns:prodinfo", role.PermWrite))
 }

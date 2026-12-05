@@ -4,8 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/system"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 func GetBasicHostInfo(c *gin.Context) {
@@ -18,5 +19,6 @@ func GetBasicHostInfo(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "GET", "/basic-info/", GetBasicHostInfo, rbac.PermCode("cmmns:sysinfo", rbac.PermView))
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("GET", "/basic-info/", GetBasicHostInfo, role.PermCode("cmmns:sysinfo", role.PermView))
 }

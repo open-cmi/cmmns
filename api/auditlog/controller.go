@@ -7,8 +7,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/open-cmi/cmmns/module/auditlog"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/sshlogin"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
@@ -80,10 +81,11 @@ func ListSSHLogin(c *gin.Context) {
 }
 
 func init() {
-	rbac.MustAuthAPI("auditlog", "GET", "/", List,
-		rbac.PermCode("cmmns:auditlog", rbac.PermView),
+	g := router.Group("/api/auditlog/v1")
+	g.MustAuthAPI("GET", "/", List,
+		role.PermCode("cmmns:auditlog", role.PermView),
 	)
-	rbac.MustAuthAPI("auditlog", "GET", "/ssh-login/", ListSSHLogin,
-		rbac.PermCode("cmmns:auditlog", rbac.PermView),
+	g.MustAuthAPI("GET", "/ssh-login/", ListSSHLogin,
+		role.PermCode("cmmns:auditlog", role.PermView),
 	)
 }

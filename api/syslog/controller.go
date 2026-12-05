@@ -6,8 +6,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/syslog"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
@@ -59,7 +60,7 @@ func List(c *gin.Context) {
 }
 
 func init() {
-	rbac.MustAuthAPI("syslog", "GET", "/", List,
-		rbac.PermCode("cmmns:syslog", rbac.PermView),
+	router.MustAuthAPI("GET", "/api/syslog/v1/", List,
+		role.PermCode("cmmns:syslog", role.PermView),
 	)
 }

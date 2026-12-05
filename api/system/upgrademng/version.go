@@ -4,7 +4,8 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/cmmns/module/role"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 	"github.com/open-cmi/gobase/pkg/eyas"
 )
 
@@ -22,7 +23,8 @@ func GetCurrentVersion(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "GET", "/upgrade-mng/current-version/", GetCurrentVersion,
-		rbac.PermCode("cmmns:upgrade", rbac.PermView),
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("GET", "/upgrade-mng/current-version/", GetCurrentVersion,
+		role.PermCode("cmmns:upgrade", role.PermView),
 	)
 }

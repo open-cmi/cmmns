@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/open-cmi/cmmns/module/rbac"
+	"github.com/open-cmi/gobase/essential/webserver/router"
 )
 
 // GetFromRequest dynamically parses schema and host (including port if present) from http.Request
@@ -33,5 +33,6 @@ func GetPublicNet(c *gin.Context) {
 }
 
 func init() {
-	rbac.OptionAuthAPI("system", "GET", "/pubnet/", GetPublicNet)
+	g := router.Group("/api/system/v1")
+	g.OptionAuthAPI("GET", "/pubnet/", GetPublicNet)
 }
