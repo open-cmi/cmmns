@@ -377,11 +377,11 @@ func Login(c *gin.Context) {
 	}
 	userinfo.Perms = perms
 
-	if sess, err := authsession.Get(c.Request); err == nil && sess != nil {
+	// 只要sess不为空就保存
+	if sess, _ := authsession.Get(c.Request); sess != nil {
 		sess.Values["user"] = map[string]interface{}{
 			"username": userinfo.UserName,
 			"id":       userinfo.ID,
-			"email":    userinfo.Email,
 			"status":   userinfo.Status,
 			"role":     userinfo.Role,
 			"perms":    perms,
@@ -406,7 +406,8 @@ func Logout(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 	ah.InsertOperationLog(i18n.Sprintf("logout"), true)
 
-	if sess, err := authsession.Get(c.Request); err == nil && sess != nil {
+	// 只要sess不为空就保存
+	if sess, _ := authsession.Get(c.Request); sess != nil {
 		sess.Options.MaxAge = -1 // aged
 		delete(sess.Values, "user")
 		_ = sess.Save(c.Request, c.Writer)
