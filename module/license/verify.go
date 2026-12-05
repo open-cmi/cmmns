@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/open-cmi/cmmns/module/licmng"
-	"github.com/open-cmi/cmmns/pkg/licensev2"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/ticker"
 	"github.com/open-cmi/gobase/initial"
@@ -83,14 +82,6 @@ func VerifySigned(origin string, signed string) error {
 }
 
 func VerifyLicenseContent(content string) error {
-	if licensev2.IsV2(content) {
-		_, err := VerifyV2LicenseContent(content)
-		return err
-	}
-	if !IsV1Allowed() {
-		return errors.New("v1 license is disabled, please use v2 license")
-	}
-
 	arr := strings.Split(content, "\n")
 	if len(arr) < 2 {
 		return errors.New("license format is invalid")

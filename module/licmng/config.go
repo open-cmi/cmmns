@@ -11,8 +11,6 @@ var gConf Config
 type Config struct {
 	Enable      bool   `json:"enable"`
 	PrivateFile string `json:"private_file"`
-	PrivKeyV2   string `json:"privkey_v2,omitempty"`
-	KeyIDV2     string `json:"kid_v2,omitempty"`
 }
 
 func Parse(mess json.RawMessage) error {

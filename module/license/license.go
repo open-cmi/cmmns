@@ -3,7 +3,6 @@ package license
 import (
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/open-cmi/cmmns/module/licmng"
-	"github.com/open-cmi/cmmns/pkg/licensev2"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/pkg/dev"
 	"github.com/open-cmi/gobase/pkg/eyas"
@@ -40,10 +38,7 @@ func GetLicensePath() string {
 
 type LicenseInfo struct {
 	licmng.LicenseInfo
-	IsValid bool   `json:"is_valid"`
-	Schema  int    `json:"schema"`
-	Model   string `json:"model,omitempty"`
-	KeyID   string `json:"kid,omitempty"`
+	IsValid bool `json:"is_valid"`
 }
 
 func GetLicenseInfo() LicenseInfo {
@@ -66,24 +61,6 @@ func GetLicenseInfo() LicenseInfo {
 	}
 
 	rawStr := string(content)
-	if licensev2.IsV2(rawStr) {
-		payload, _, _, err := licensev2.ParseUnverified(rawStr)
-		if err != nil {
-			logger.Errorf("v2 license parse failed: %s\n", err.Error())
-			return mess
-		}
-		mess.Schema = licensev2.SchemaVersion
-		mess.Version = payload.Version
-		mess.Model = payload.Model
-		mess.KeyID = payload.KeyID
-		mess.ExpireTime = payload.ExpireTime
-		mess.Modules = payload.Modules
-		mess.MCode = dev.GetDeviceID()
-		CheckLicenseValid()
-		mess.IsValid = LicenseCheckError() == nil
-		return mess
-	}
-
 	arr := strings.SplitN(rawStr, "\n", 2)
 	if len(arr) != 2 {
 		logger.Errorf("license content error\n")
@@ -101,7 +78,6 @@ func GetLicenseInfo() LicenseInfo {
 		logger.Errorf("license json decode failed: %s\n", err.Error())
 		return mess
 	}
-	mess.Schema = 1
 	mess.MCode = dev.GetDeviceID()
 	CheckLicenseValid()
 	mess.IsValid = LicenseCheckError() == nil
@@ -109,13 +85,6 @@ func GetLicenseInfo() LicenseInfo {
 }
 
 func SetProductSerial(serial string, prod string) error {
-	if licensev2.IsV2(serial) {
-		return ActivateV2License(serial)
-	}
-	if !IsV1Allowed() {
-		return errors.New("v1 serial activation is disabled, please use v2 license")
-	}
-
 	mcode := dev.GetDeviceID()
 
 	var version string = "pro"
