@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/open-cmi/gobase/essential/sqldb"
+	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
 type cachedPerms struct {
@@ -16,6 +17,14 @@ var (
 	permCacheMu sync.Mutex
 	permCache   = map[string]cachedPerms{}
 )
+
+// AllowUser checks whether the authenticated user's role has at least one of the specified permission codes.
+func AllowUser(user *ginparam.UserInfo, perms ...string) bool {
+	if user == nil {
+		return false
+	}
+	return AllowRole(user.Role, perms...)
+}
 
 // AllowRole checks whether the role has at least one of the specified permission codes (OR relation).
 // Supports variadic perms as well as comma-separated strings (e.g. "rbac:view,user:view").

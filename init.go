@@ -8,6 +8,6 @@ import (
 )
 
 func init() {
-	webrouter.UseAuthenticators(token.New(), session.New())
-	webrouter.SetPermChecker(role.AllowRole)
+	webrouter.UseAuthMiddleware(token.New(), session.New())
+	webrouter.UsePermChecker(role.AllowUser)
 }
