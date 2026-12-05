@@ -1,4 +1,4 @@
-package migration
+package schema
 
 import (
 	"github.com/jmoiron/sqlx"
@@ -35,7 +35,7 @@ func (mi APITokenInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
+	migrate.RegisterSchema(&migrate.SeqInfo{
 		Seq:         "20261204073000",
 		Description: "api_token",
 		Ext:         "go",

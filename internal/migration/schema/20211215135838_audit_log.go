@@ -1,4 +1,4 @@
-package migration
+package schema
 
 import (
 	"github.com/jmoiron/sqlx"
@@ -37,7 +37,7 @@ func (mi AuditLogInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
+	migrate.RegisterSchema(&migrate.SeqInfo{
 		Seq:         "20211215135838",
 		Description: "audit_log",
 		Ext:         "go",

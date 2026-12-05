@@ -1,4 +1,4 @@
-package migration
+package schema
 
 import (
 	"github.com/jmoiron/sqlx"
@@ -45,7 +45,7 @@ func (mi KVInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
+	migrate.RegisterSchema(&migrate.SeqInfo{
 		Seq:         "20230614144024",
 		Description: "k_v_table",
 		Ext:         "go",

@@ -1,4 +1,4 @@
-package migration
+package schema
 
 import (
 	"fmt"
@@ -63,7 +63,7 @@ func (mi RoleInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
+	migrate.RegisterSchema(&migrate.SeqInfo{
 		Seq:         "20191219100521",
 		Description: "role",
 		Ext:         "go",

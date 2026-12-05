@@ -1,4 +1,4 @@
-package migration
+package schema
 
 import (
 	"fmt"
@@ -101,7 +101,7 @@ func (mi UserInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
+	migrate.RegisterSchema(&migrate.SeqInfo{
 		Seq:         "20191219110652",
 		Description: "user",
 		Ext:         "go",

@@ -1,4 +1,4 @@
-package migration
+package schema
 
 import (
 	"github.com/jmoiron/sqlx"
@@ -39,12 +39,11 @@ func (mi SSHLoginEventInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
-		Seq:           "20261122223000",
-		Description:   "ssh_login_event",
-		Ext:           "go",
-		Instance:      SSHLoginEventInstance{},
-		Ignore:        false,
-		AlterOpertion: false,
+	migrate.RegisterSchema(&migrate.SeqInfo{
+		Seq:         "20261122223000",
+		Description: "ssh_login_event",
+		Ext:         "go",
+		Instance:    SSHLoginEventInstance{},
+		Ignore:      false,
 	})
 }

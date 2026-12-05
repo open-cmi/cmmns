@@ -1,4 +1,4 @@
-package migration
+package schema
 
 import (
 	"github.com/jmoiron/sqlx"
@@ -32,7 +32,7 @@ func (mi MemUsageInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
+	migrate.RegisterSchema(&migrate.SeqInfo{
 		Seq:         "20240725214721",
 		Description: "system_mem_usage",
 		Ext:         "go",

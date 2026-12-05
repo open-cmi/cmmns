@@ -1,4 +1,4 @@
-package migration
+package upgrade
 
 import (
 	"github.com/jmoiron/sqlx"
@@ -21,11 +21,10 @@ func (mi DropRolesPermissionsColumnInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
-		Seq:           "20260319113000",
-		Description:   "drop_roles_permissions",
-		Ext:           "go",
-		Instance:      DropRolesPermissionsColumnInstance{},
-		AlterOpertion: true,
+	migrate.RegisterUpgrade(&migrate.SeqInfo{
+		Seq:         "20260319113000",
+		Description: "drop_roles_permissions",
+		Ext:         "go",
+		Instance:    DropRolesPermissionsColumnInstance{},
 	})
 }

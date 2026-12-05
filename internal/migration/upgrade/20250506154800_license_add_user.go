@@ -1,4 +1,4 @@
-package migration
+package upgrade
 
 import (
 	"github.com/jmoiron/sqlx"
@@ -24,12 +24,11 @@ func (mi LicenseAddUserInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
-		Seq:           "20250506154800",
-		Description:   "license_add_user",
-		Ext:           "go",
-		Instance:      LicenseAddUserInstance{},
-		Ignore:        false,
-		AlterOpertion: true,
+	migrate.RegisterUpgrade(&migrate.SeqInfo{
+		Seq:         "20250506154800",
+		Description: "license_add_user",
+		Ext:         "go",
+		Instance:    LicenseAddUserInstance{},
+		Ignore:      false,
 	})
 }

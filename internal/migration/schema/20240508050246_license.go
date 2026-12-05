@@ -1,4 +1,4 @@
-package migration
+package schema
 
 import (
 	"github.com/jmoiron/sqlx"
@@ -18,7 +18,7 @@ func (mi LicenseInstance) Up(db *sqlx.DB) error {
 			prod varchar(64) not NULL default '',
 			version varchar(64) not null default '',
 			modules text not NULL default '',
-			model varchar(64) default '',
+			model varchar(64) default 'standard',
 			username varchar(100) default '',
 			expire_time BIGINT NOT NULL DEFAULT 0,
 			mcode varchar(256) not null default '',
@@ -38,7 +38,7 @@ func (mi LicenseInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.Register(&migrate.SeqInfo{
+	migrate.RegisterSchema(&migrate.SeqInfo{
 		Seq:         "20240508050246",
 		Description: "license",
 		Ext:         "go",
