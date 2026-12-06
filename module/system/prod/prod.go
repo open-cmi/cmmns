@@ -1,6 +1,7 @@
 package prod
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -79,7 +80,9 @@ func GetProdModel() *ProdModel {
 	var v string
 	err := row.Scan(&v)
 	if err != nil {
-		logger.Debugf("prod model row scan failed: %s\n", err.Error())
+		if err != sql.ErrNoRows {
+			logger.Errorf("prod model row scan failed: %s\n", err.Error())
+		}
 		return nil
 	}
 

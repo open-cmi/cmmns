@@ -1,6 +1,7 @@
 package dbkv
 
 import (
+	"database/sql"
 	"errors"
 
 	"github.com/open-cmi/gobase/essential/logger"
@@ -39,7 +40,9 @@ func Get(key string) (string, bool) {
 	queryClause := `SELECT value FROM k_v_table WHERE key=$1`
 	err := db.Get(&value, queryClause, key)
 	if err != nil {
-		logger.Debugf("dbkv Get key %s failed: %s\n", key, err.Error())
+		if err != sql.ErrNoRows {
+			logger.Errorf("Get key %s failed: %s\n", key, err.Error())
+		}
 		return "", false
 	}
 

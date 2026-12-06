@@ -1,6 +1,7 @@
 package email
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -76,7 +77,9 @@ func Get() *EmailModel {
 	var v string
 	err := row.Scan(&v)
 	if err != nil {
-		logger.Errorf("notify email row scan failed: %s\n", err.Error())
+		if err != sql.ErrNoRows {
+			logger.Errorf("notify email row scan failed: %s\n", err.Error())
+		}
 		return nil
 	}
 	var m EmailModel

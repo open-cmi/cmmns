@@ -1,6 +1,7 @@
 package locale
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -72,9 +73,12 @@ func Get() *LocaleModel {
 	var v string
 	err := row.Scan(&v)
 	if err != nil {
-		logger.Debugf("locale row scan failed: %s\n", err.Error())
+		if err != sql.ErrNoRows {
+			logger.Errorf("locale row scan failed: %s\n", err.Error())
+		}
 		return nil
 	}
+
 	var m LocaleModel
 	err = json.Unmarshal([]byte(v), &m)
 	if err != nil {

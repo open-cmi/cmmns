@@ -1,6 +1,7 @@
 package network
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -75,9 +76,12 @@ func GetManagementInterfaceModel() *ManagementInterfaceModel {
 	var v string
 	err := row.Scan(&v)
 	if err != nil {
-		logger.Errorf("row scan failed: %s\n", err.Error())
+		if err != sql.ErrNoRows {
+			logger.Errorf("row scan failed: %s\n", err.Error())
+		}
 		return nil
 	}
+
 	err = json.Unmarshal([]byte(v), &m)
 	if err != nil {
 		logger.Errorf("management interface unmarshal failed: %s\n", err.Error())

@@ -1,6 +1,7 @@
 package network
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -87,9 +88,12 @@ func GetNetConfig(dev string) *DevModel {
 	var v string
 	err := row.Scan(&v)
 	if err != nil {
-		logger.Errorf("row scan failed: %s\n", err.Error())
+		if err != sql.ErrNoRows {
+			logger.Errorf("row scan failed: %s\n", err.Error())
+		}
 		return nil
 	}
+
 	var m DevModel
 	err = json.Unmarshal([]byte(v), &m)
 	if err != nil {

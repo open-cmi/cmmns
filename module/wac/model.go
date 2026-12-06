@@ -1,6 +1,7 @@
 package wac
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -73,7 +74,9 @@ func Get() *Model {
 	var value string
 	err := row.Scan(&value)
 	if err != nil {
-		logger.Debugf("wac scan model failed: %s\n", err.Error())
+		if err != sql.ErrNoRows {
+			logger.Errorf("wac scan model failed: %s\n", err.Error())
+		}
 		return nil
 	}
 
