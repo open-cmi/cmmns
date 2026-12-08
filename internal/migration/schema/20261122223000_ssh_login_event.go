@@ -2,7 +2,7 @@ package schema
 
 import (
 	"github.com/jmoiron/sqlx"
-	"github.com/open-cmi/gobase/essential/migrate"
+	"github.com/open-cmi/gobase/essential/sqldb"
 )
 
 // SSHLoginEventInstance migrate
@@ -39,7 +39,7 @@ func (mi SSHLoginEventInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.RegisterSchema(&migrate.SeqInfo{
+	sqldb.RegisterSchema(&sqldb.SeqInfo{
 		Seq:         "20261122223000",
 		Description: "ssh_login_event",
 		Ext:         "go",

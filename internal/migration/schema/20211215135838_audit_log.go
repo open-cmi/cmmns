@@ -2,7 +2,7 @@ package schema
 
 import (
 	"github.com/jmoiron/sqlx"
-	"github.com/open-cmi/gobase/essential/migrate"
+	"github.com/open-cmi/gobase/essential/sqldb"
 )
 
 // AuditLogInstance migrate
@@ -37,7 +37,7 @@ func (mi AuditLogInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.RegisterSchema(&migrate.SeqInfo{
+	sqldb.RegisterSchema(&sqldb.SeqInfo{
 		Seq:         "20211215135838",
 		Description: "audit_log",
 		Ext:         "go",

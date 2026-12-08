@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 type LicenseModel struct {
@@ -32,8 +33,8 @@ func (m *LicenseModel) Save() error {
 
 	if m.isNew {
 		// 存储到数据库
-		columns := sqldb.ExtractDBColumns(*m, []string{})
-		values := sqldb.GetNamedInsertValuesClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(*m, []string{})
+		values := sqlhelper.GetNamedInsertValuesClauses(columns)
 
 		insertClause := fmt.Sprintf("insert into license(%s) values(%s)",
 			strings.Join(columns, ","), values)
@@ -47,7 +48,7 @@ func (m *LicenseModel) Save() error {
 		}
 		m.isNew = false
 	} else {
-		columns := sqldb.ExtractDBColumns(*m, []string{"id", "created_time"})
+		columns := sqlhelper.ExtractDBColumns(*m, []string{"id", "created_time"})
 
 		m.UpdatedTime = time.Now().Unix()
 		var updates []string = []string{}

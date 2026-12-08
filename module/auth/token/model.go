@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 var getDBFunc = sqldb.GetDB
@@ -40,8 +41,8 @@ func (t *APIToken) Save() error {
 	}
 
 	if t.isNew {
-		columns := sqldb.ExtractDBColumns(*t, []string{})
-		values := sqldb.GetNamedInsertValuesClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(*t, []string{})
+		values := sqlhelper.GetNamedInsertValuesClauses(columns)
 
 		insertClause := fmt.Sprintf("insert into api_token(%s) values(%s)",
 			strings.Join(columns, ","), values)
@@ -54,8 +55,8 @@ func (t *APIToken) Save() error {
 		return nil
 	}
 
-	columns := sqldb.ExtractDBColumns(*t, []string{"id", "created_time"})
-	setClauses := sqldb.GetNamedUpdateSetClauses(columns)
+	columns := sqlhelper.ExtractDBColumns(*t, []string{"id", "created_time"})
+	setClauses := sqlhelper.GetNamedUpdateSetClauses(columns)
 	updateClause := fmt.Sprintf("update api_token set %s where id=:id", setClauses)
 	if _, err := db.NamedExec(updateClause, t); err != nil {
 		logger.Errorf("update api_token failed: %s\n", err.Error())

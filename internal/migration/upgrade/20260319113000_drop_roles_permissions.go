@@ -2,7 +2,7 @@ package upgrade
 
 import (
 	"github.com/jmoiron/sqlx"
-	"github.com/open-cmi/gobase/essential/migrate"
+	"github.com/open-cmi/gobase/essential/sqldb"
 )
 
 // DropRolesPermissionsColumnInstance drops legacy roles.permissions/permisions column.
@@ -21,7 +21,7 @@ func (mi DropRolesPermissionsColumnInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.RegisterUpgrade(&migrate.SeqInfo{
+	sqldb.RegisterUpgrade(&sqldb.SeqInfo{
 		Seq:         "20260319113000",
 		Description: "drop_roles_permissions",
 		Ext:         "go",

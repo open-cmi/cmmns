@@ -2,7 +2,7 @@ package upgrade
 
 import (
 	"github.com/jmoiron/sqlx"
-	"github.com/open-cmi/gobase/essential/migrate"
+	"github.com/open-cmi/gobase/essential/sqldb"
 )
 
 // LicenseAddModelInstance migrate
@@ -24,7 +24,7 @@ func (mi LicenseAddModelInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.RegisterUpgrade(&migrate.SeqInfo{
+	sqldb.RegisterUpgrade(&sqldb.SeqInfo{
 		Seq:         "20250427183410",
 		Description: "license_add_model",
 		Ext:         "go",

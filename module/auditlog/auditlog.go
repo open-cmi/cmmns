@@ -10,6 +10,7 @@ import (
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/pkg/ginparam"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 type Model struct {
@@ -25,8 +26,8 @@ type Model struct {
 func (m *Model) Save() error {
 	db := sqldb.GetDB()
 
-	columns := sqldb.ExtractDBColumns(*m)
-	values := sqldb.GetNamedInsertValuesClauses(columns)
+	columns := sqlhelper.ExtractDBColumns(*m)
+	values := sqlhelper.GetNamedInsertValuesClauses(columns)
 
 	insertClause := fmt.Sprintf("insert into audit_log(%s) values(%s)",
 		strings.Join(columns, ","), values)
@@ -72,46 +73,31 @@ func QueryList(p *ginparam.ListOption, filter *QueryFilter) (int, []Model, error
 
 	var logs []Model = []Model{}
 
-	var paramnum int = 1
-	var whereClause string
-	var whereArgs []interface{}
+	var conds []string
+	var args []interface{}
 
 	if filter.IP != "" {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += fmt.Sprintf(`ip like %s`, sqldb.LikePlaceHolder(paramnum))
-		whereArgs = append(whereArgs, filter.IP)
-		paramnum += 1
+		conds = append(conds, sqlhelper.LikeExpr("ip"))
+		args = append(args, sqlhelper.LikeContains(filter.IP))
 	}
 
 	if filter.Username != "" {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += fmt.Sprintf(`username like %s`, sqldb.LikePlaceHolder(paramnum))
-		whereArgs = append(whereArgs, filter.Username)
-		paramnum += 1
+		conds = append(conds, sqlhelper.LikeExpr("username"))
+		args = append(args, sqlhelper.LikeContains(filter.Username))
 	}
 
 	if filter.TimeStart != 0 && filter.TimeEnd != 0 {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += fmt.Sprintf(`timestamp > %d and timestamp < %d`, paramnum, paramnum+1)
-		whereArgs = append(whereArgs, filter.TimeStart, filter.TimeEnd)
-		paramnum += 2
+		conds = append(conds, "timestamp > ? and timestamp < ?")
+		args = append(args, filter.TimeStart, filter.TimeEnd)
 	}
 
-	countClause := "select count(*) from audit_log"
-	countClause += whereClause
-	row := db.QueryRow(countClause, whereArgs...)
+	var whereClause string
+	if len(conds) > 0 {
+		whereClause = " where " + strings.Join(conds, " and ")
+	}
+
+	countClause := "select count(*) from audit_log" + whereClause
+	row := db.QueryRow(db.Rebind(countClause), args...)
 
 	var count int
 	err := row.Scan(&count)
@@ -123,9 +109,10 @@ func QueryList(p *ginparam.ListOption, filter *QueryFilter) (int, []Model, error
 
 	queryClause := `select * from audit_log`
 	queryClause += whereClause
-	finalClause := sqldb.BuildFinalClause(p, []string{"timestamp"})
+	finalClause := sqlhelper.BuildFinalClause(p, []string{"timestamp"})
 	queryClause += finalClause
-	rows, err := db.Queryx(queryClause, whereArgs...)
+
+	rows, err := db.Queryx(db.Rebind(queryClause), args...)
 	if err != nil {
 		logger.Errorf("audit log queryx failed: %s\n", err.Error())
 		// 没有的话，也不需要报错

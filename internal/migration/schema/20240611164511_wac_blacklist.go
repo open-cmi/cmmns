@@ -2,7 +2,7 @@ package schema
 
 import (
 	"github.com/jmoiron/sqlx"
-	"github.com/open-cmi/gobase/essential/migrate"
+	"github.com/open-cmi/gobase/essential/sqldb"
 )
 
 // BlackListInstance migrate
@@ -29,7 +29,7 @@ func (mi BlackListInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.RegisterSchema(&migrate.SeqInfo{
+	sqldb.RegisterSchema(&sqldb.SeqInfo{
 		Seq:         "20240611164511",
 		Description: "wac_blacklist",
 		Ext:         "go",

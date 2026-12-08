@@ -2,7 +2,7 @@ package schema
 
 import (
 	"github.com/jmoiron/sqlx"
-	"github.com/open-cmi/gobase/essential/migrate"
+	"github.com/open-cmi/gobase/essential/sqldb"
 )
 
 // CPUUsageInstance migrate
@@ -33,7 +33,7 @@ func (mi CPUUsageInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.RegisterSchema(&migrate.SeqInfo{
+	sqldb.RegisterSchema(&sqldb.SeqInfo{
 		Seq:         "20240725190843",
 		Description: "system_cpu_usage",
 		Ext:         "go",

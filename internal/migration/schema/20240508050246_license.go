@@ -2,7 +2,7 @@ package schema
 
 import (
 	"github.com/jmoiron/sqlx"
-	"github.com/open-cmi/gobase/essential/migrate"
+	"github.com/open-cmi/gobase/essential/sqldb"
 )
 
 // LicenseInstance migrate
@@ -38,7 +38,7 @@ func (mi LicenseInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.RegisterSchema(&migrate.SeqInfo{
+	sqldb.RegisterSchema(&sqldb.SeqInfo{
 		Seq:         "20240508050246",
 		Description: "license",
 		Ext:         "go",

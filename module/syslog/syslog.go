@@ -15,6 +15,7 @@ import (
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/pkg/ginparam"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 // Model syslog record
@@ -33,8 +34,8 @@ type Model struct {
 func (m *Model) Save() error {
 	db := sqldb.GetDB()
 
-	columns := sqldb.ExtractDBColumns(*m)
-	values := sqldb.GetNamedInsertValuesClauses(columns)
+	columns := sqlhelper.ExtractDBColumns(*m)
+	values := sqlhelper.GetNamedInsertValuesClauses(columns)
 
 	insertClause := fmt.Sprintf("insert into syslog(%s) values(%s)",
 		strings.Join(columns, ","), values)
@@ -119,7 +120,7 @@ func QueryList(p *ginparam.ListOption, filter *QueryFilter) (int, []Model, error
 	}
 
 	queryClause := "select * from syslog" + whereClause
-	queryClause += sqldb.BuildFinalClause(p, []string{"log_time", "created_at"})
+	queryClause += sqlhelper.BuildFinalClause(p, []string{"log_time", "created_at"})
 
 	rows, err := db.Queryx(queryClause, whereArgs...)
 	if err != nil {

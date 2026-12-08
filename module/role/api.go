@@ -9,6 +9,7 @@ import (
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/pkg/ginparam"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 type RoleDetail struct {
@@ -57,7 +58,7 @@ func RoleList(option *ginparam.ListOption) (int, []RoleDetail, error) {
 	}
 
 	queryClause := `select * from roles`
-	finalClause := sqldb.BuildFinalClause(option, []string{})
+	finalClause := sqlhelper.BuildFinalClause(option, []string{})
 	queryClause += finalClause
 	rows, err := db.Queryx(queryClause)
 	if err != nil {

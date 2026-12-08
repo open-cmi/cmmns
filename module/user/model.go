@@ -9,6 +9,7 @@ import (
 	"github.com/jameskeane/bcrypt"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 type UserModel struct {
@@ -32,8 +33,8 @@ func (u *UserModel) Save() error {
 	db := sqldb.GetDB()
 
 	if u.isNew {
-		columns := sqldb.ExtractDBColumns(UserModel{}, []string{})
-		values := sqldb.GetNamedInsertValuesClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(UserModel{}, []string{})
+		values := sqlhelper.GetNamedInsertValuesClauses(columns)
 
 		insertClause := fmt.Sprintf("insert into users(%s) values(%s)",
 			strings.Join(columns, ","), values)
@@ -43,8 +44,8 @@ func (u *UserModel) Save() error {
 			return errors.New("create user failed")
 		}
 	} else {
-		columns := sqldb.ExtractDBColumns(UserModel{}, []string{})
-		values := sqldb.GetNamedUpdateSetClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(UserModel{}, []string{})
+		values := sqlhelper.GetNamedUpdateSetClauses(columns)
 
 		updateClause := fmt.Sprintf("update users set %s where id=:id",
 			values)

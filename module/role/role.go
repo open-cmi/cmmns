@@ -8,6 +8,7 @@ import (
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 type RoleModel struct {
@@ -24,8 +25,8 @@ func (r *RoleModel) Save() error {
 	db := sqldb.GetDB()
 
 	if r.isNew {
-		columns := sqldb.ExtractDBColumns(RoleModel{}, []string{})
-		values := sqldb.GetNamedInsertValuesClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(RoleModel{}, []string{})
+		values := sqlhelper.GetNamedInsertValuesClauses(columns)
 
 		insertClause := fmt.Sprintf("insert into roles(%s) values(%s)",
 			strings.Join(columns, ","), values)
@@ -35,8 +36,8 @@ func (r *RoleModel) Save() error {
 			return errors.New("create role failed")
 		}
 	} else {
-		columns := sqldb.ExtractDBColumns(RoleModel{}, []string{})
-		values := sqldb.GetNamedUpdateSetClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(RoleModel{}, []string{})
+		values := sqlhelper.GetNamedUpdateSetClauses(columns)
 
 		insertClause := fmt.Sprintf("update roles set %s where id=:id", values)
 

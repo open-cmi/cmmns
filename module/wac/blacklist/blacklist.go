@@ -8,6 +8,7 @@ import (
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/pkg/ginparam"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 type Blacklist struct {
@@ -20,8 +21,8 @@ func (u *Blacklist) Save() error {
 	db := sqldb.GetDB()
 
 	if u.isNew {
-		columns := sqldb.ExtractDBColumns(Blacklist{}, []string{})
-		values := sqldb.GetNamedInsertValuesClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(Blacklist{}, []string{})
+		values := sqlhelper.GetNamedInsertValuesClauses(columns)
 
 		insertClause := fmt.Sprintf("insert into wac_blacklist(%s) values(%s)",
 			strings.Join(columns, ","), values)
@@ -31,8 +32,8 @@ func (u *Blacklist) Save() error {
 			return errors.New("create blacklist failed")
 		}
 	} else {
-		columns := sqldb.ExtractDBColumns(Blacklist{}, []string{})
-		values := sqldb.GetNamedUpdateSetClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(Blacklist{}, []string{})
+		values := sqlhelper.GetNamedUpdateSetClauses(columns)
 
 		updateClause := fmt.Sprintf("update wac_blacklist set %s where id=:id",
 			values)
@@ -93,7 +94,7 @@ func QueryList(query *ginparam.ListOption) (int, []Blacklist, error) {
 	}
 
 	queryClause := `select * from wac_blacklist`
-	finalClause := sqldb.BuildFinalClause(query, []string{"timestamp"})
+	finalClause := sqlhelper.BuildFinalClause(query, []string{"timestamp"})
 	queryClause += finalClause
 	rows, err := db.Queryx(queryClause)
 	if err != nil {

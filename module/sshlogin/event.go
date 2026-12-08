@@ -10,6 +10,7 @@ import (
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/essential/ticker"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 // SSHLoginEvent SSH 登录审计事件
@@ -57,8 +58,8 @@ func SaveSSHLoginEvent(event *SSHLoginEvent) error {
 		event.Timestamp = time.Now().Unix()
 	}
 
-	columns := sqldb.ExtractDBColumns(SSHLoginEvent{}, []string{})
-	values := sqldb.GetNamedInsertValuesClauses(columns)
+	columns := sqlhelper.ExtractDBColumns(SSHLoginEvent{}, []string{})
+	values := sqlhelper.GetNamedInsertValuesClauses(columns)
 	insertSQL := fmt.Sprintf("INSERT INTO ssh_login_event (%s) VALUES (%s)",
 		strings.Join(columns, ","), values)
 	_, err := db.NamedExec(insertSQL, event)

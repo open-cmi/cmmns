@@ -12,9 +12,9 @@ import (
 
 	"github.com/open-cmi/cmmns/module/user"
 	"github.com/open-cmi/gobase/essential/logger"
-	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/essential/webserver/auth"
 	"github.com/open-cmi/gobase/pkg/ginparam"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 const TokenPrefix = "apip_"
@@ -114,9 +114,9 @@ func QueryList(option *ginparam.ListOption, userID string) (int, []APIToken, err
 		return 0, results, errors.New("count api tokens failed")
 	}
 
-	columns := sqldb.ExtractDBColumns(APIToken{}, []string{})
+	columns := sqlhelper.ExtractDBColumns(APIToken{}, []string{})
 	queryClause := fmt.Sprintf("select %s from api_token", strings.Join(columns, ","))
-	finalClause := sqldb.BuildFinalClause(option, []string{"created_time", "expire_time", "name"})
+	finalClause := sqlhelper.BuildFinalClause(option, []string{"created_time", "expire_time", "name"})
 	queryClause += whereClause + finalClause
 
 	rows, err := db.Queryx(queryClause, whereArgs...)

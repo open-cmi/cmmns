@@ -2,7 +2,7 @@ package upgrade
 
 import (
 	"github.com/jmoiron/sqlx"
-	"github.com/open-cmi/gobase/essential/migrate"
+	"github.com/open-cmi/gobase/essential/sqldb"
 )
 
 // DropTokenRecordInstance migrate
@@ -20,7 +20,7 @@ func (mi DropTokenRecordInstance) Down(db *sqlx.DB) error {
 }
 
 func init() {
-	migrate.RegisterUpgrade(&migrate.SeqInfo{
+	sqldb.RegisterUpgrade(&sqldb.SeqInfo{
 		Seq:         "20261204143600",
 		Description: "drop_token_record",
 		Ext:         "go",

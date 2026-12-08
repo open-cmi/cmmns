@@ -7,6 +7,7 @@ import (
 
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 type Whitelist struct {
@@ -19,8 +20,8 @@ func (u *Whitelist) Save() error {
 	db := sqldb.GetDB()
 
 	if u.isNew {
-		columns := sqldb.ExtractDBColumns(Whitelist{}, []string{})
-		values := sqldb.GetNamedInsertValuesClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(Whitelist{}, []string{})
+		values := sqlhelper.GetNamedInsertValuesClauses(columns)
 
 		insertClause := fmt.Sprintf("insert into wac_whitelist(%s) values(%s)",
 			strings.Join(columns, ","), values)
@@ -30,8 +31,8 @@ func (u *Whitelist) Save() error {
 			return errors.New("create whitelist failed")
 		}
 	} else {
-		columns := sqldb.ExtractDBColumns(Whitelist{}, []string{})
-		values := sqldb.GetNamedUpdateSetClauses(columns)
+		columns := sqlhelper.ExtractDBColumns(Whitelist{}, []string{})
+		values := sqlhelper.GetNamedUpdateSetClauses(columns)
 
 		updateClause := fmt.Sprintf("update wac_whitelist set %s where id=:id",
 			values)

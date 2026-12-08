@@ -10,6 +10,7 @@ import (
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/pkg/ginparam"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 type QueryFilter struct {
@@ -109,7 +110,7 @@ func QueryLicenseList(query *ginparam.ListOption, filter *QueryFilter) (int, []L
 	}
 
 	queryClause := `select * from license`
-	finalClause := sqldb.BuildFinalClause(query, []string{"created_time", "expire_time"})
+	finalClause := sqlhelper.BuildFinalClause(query, []string{"created_time", "expire_time"})
 	queryClause += (whereClause + finalClause)
 	rows, err := db.Queryx(queryClause, whereArgs...)
 	if err != nil {

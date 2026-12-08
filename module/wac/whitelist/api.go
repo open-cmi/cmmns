@@ -9,6 +9,7 @@ import (
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/pkg/ginparam"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 func AddWhitelist(address string) error {
@@ -74,7 +75,7 @@ func QueryList(query *ginparam.ListOption) (int, []Whitelist, error) {
 	}
 
 	queryClause := `select * from wac_whitelist`
-	finalClause := sqldb.BuildFinalClause(query, []string{"timestamp"})
+	finalClause := sqlhelper.BuildFinalClause(query, []string{"timestamp"})
 	queryClause += finalClause
 	rows, err := db.Queryx(queryClause)
 	if err != nil {

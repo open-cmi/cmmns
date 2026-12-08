@@ -12,6 +12,7 @@ import (
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/pkg/ginparam"
+	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
 const UserLoginMaxTried = 5
@@ -53,7 +54,7 @@ func QueryList(query *ginparam.ListOption, filter *QueryFilter) (int, []UserMode
 	}
 
 	queryClause := `select * from users`
-	finalClause := sqldb.BuildFinalClause(query, []string{"created_time", "updated_time"})
+	finalClause := sqlhelper.BuildFinalClause(query, []string{"created_time", "updated_time"})
 	queryClause += (whereClause + finalClause)
 	rows, err := db.Queryx(queryClause, whereArgs...)
 	if err != nil {
