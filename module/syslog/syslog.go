@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
 	"github.com/open-cmi/gobase/pkg/ginparam"
@@ -62,56 +63,47 @@ func QueryList(p *ginparam.ListOption, filter *QueryFilter) (int, []Model, error
 	db := sqldb.GetDB()
 
 	var logs []Model = []Model{}
-	var paramnum int = 1
-	var whereClause string
-	var whereArgs []interface{}
-
-	appendWhere := func(cond string, args ...interface{}) {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += cond
-		whereArgs = append(whereArgs, args...)
-	}
+	var conds []string
+	var args []interface{}
 
 	if filter.Process != "" {
-		appendWhere(fmt.Sprintf("process like %s", sqldb.LikePlaceHolder(paramnum)), filter.Process)
-		paramnum++
+		conds = append(conds, sqlhelper.LikeExpr("process"))
+		args = append(args, sqlhelper.LikeContains(filter.Process))
 	}
 
 	if len(filter.Processes) > 0 {
-		placeholders := make([]string, 0, len(filter.Processes))
-		args := make([]interface{}, 0, len(filter.Processes))
-		for _, proc := range filter.Processes {
-			placeholders = append(placeholders, sqldb.PlaceHolder(paramnum))
-			args = append(args, proc)
-			paramnum++
-		}
-		appendWhere(fmt.Sprintf("process in (%s)", strings.Join(placeholders, ",")), args...)
+		conds = append(conds, "process in (?)")
+		args = append(args, filter.Processes)
 	}
 
 	if filter.Keyword != "" {
-		appendWhere(fmt.Sprintf("message like %s", sqldb.LikePlaceHolder(paramnum)), filter.Keyword)
-		paramnum++
+		conds = append(conds, sqlhelper.LikeExpr("message"))
+		args = append(args, sqlhelper.LikeContains(filter.Keyword))
 	}
 
 	if filter.Level != "" {
-		appendWhere(fmt.Sprintf("level = %s", sqldb.PlaceHolder(paramnum)), filter.Level)
-		paramnum++
+		conds = append(conds, "level = ?")
+		args = append(args, filter.Level)
 	}
 
 	if filter.TimeStart > 0 && filter.TimeEnd > 0 {
-		appendWhere(
-			fmt.Sprintf("log_time >= %s and log_time <= %s", sqldb.PlaceHolder(paramnum), sqldb.PlaceHolder(paramnum+1)),
-			filter.TimeStart, filter.TimeEnd,
-		)
-		paramnum += 2
+		conds = append(conds, "log_time >= ? and log_time <= ?")
+		args = append(args, filter.TimeStart, filter.TimeEnd)
+	}
+
+	var whereClause string
+	if len(conds) > 0 {
+		whereClause = " where " + strings.Join(conds, " and ")
+		var err error
+		whereClause, args, err = sqlx.In(whereClause, args...)
+		if err != nil {
+			logger.Errorf("sqlx in clause failed: %s\n", err.Error())
+			return 0, logs, nil
+		}
 	}
 
 	countClause := "select count(*) from syslog" + whereClause
-	row := db.QueryRow(countClause, whereArgs...)
+	row := db.QueryRow(db.Rebind(countClause), args...)
 
 	var count int
 	if err := row.Scan(&count); err != nil {
@@ -119,10 +111,9 @@ func QueryList(p *ginparam.ListOption, filter *QueryFilter) (int, []Model, error
 		return 0, logs, nil
 	}
 
-	queryClause := "select * from syslog" + whereClause
-	queryClause += sqlhelper.BuildFinalClause(p, []string{"log_time", "created_at"})
+	queryClause := "select * from syslog" + whereClause + sqlhelper.BuildFinalClause(p, []string{"log_time", "created_at"})
 
-	rows, err := db.Queryx(queryClause, whereArgs...)
+	rows, err := db.Queryx(db.Rebind(queryClause), args...)
 	if err != nil {
 		logger.Errorf("syslog queryx failed: %s\n", err.Error())
 		return count, logs, nil
@@ -147,7 +138,7 @@ func CleanExpired(keepDays int) error {
 	}
 	db := sqldb.GetDB()
 	cutoff := time.Now().AddDate(0, 0, -keepDays).Unix()
-	_, err := db.Exec(fmt.Sprintf("delete from syslog where created_at < %s", sqldb.PlaceHolder(1)), cutoff)
+	_, err := db.Exec(db.Rebind("delete from syslog where created_at < ?"), cutoff)
 	if err != nil {
 		logger.Errorf("clean expired syslog failed: %s\n", err.Error())
 	}

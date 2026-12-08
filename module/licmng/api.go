@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/open-cmi/gobase/essential/logger"
@@ -27,80 +28,47 @@ func QueryLicenseList(query *ginparam.ListOption, filter *QueryFilter) (int, []L
 
 	var lics []LicenseModel = []LicenseModel{}
 
-	var paramnum int = 1
-	var whereClause string
-	var whereArgs []interface{}
+	var conds []string
+	var args []interface{}
 
 	if filter.User != "" {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += fmt.Sprintf(" username=$%d", paramnum)
-		paramnum += 1
-		whereArgs = append(whereArgs, filter.User)
+		conds = append(conds, "username=?")
+		args = append(args, filter.User)
 	}
 
 	if filter.Customer != "" {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += fmt.Sprintf(" customer like %s", sqldb.LikePlaceHolder(paramnum))
-		paramnum += 1
-		whereArgs = append(whereArgs, filter.Customer)
+		conds = append(conds, sqlhelper.LikeExpr("customer"))
+		args = append(args, sqlhelper.LikeContains(filter.Customer))
 	}
 
 	if filter.Prod != "" {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += fmt.Sprintf(" prod like %s", sqldb.LikePlaceHolder(paramnum))
-		paramnum += 1
-		whereArgs = append(whereArgs, filter.Prod)
+		conds = append(conds, sqlhelper.LikeExpr("prod"))
+		args = append(args, sqlhelper.LikeContains(filter.Prod))
 	}
 
 	if filter.Version != "" {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += fmt.Sprintf(" version=$%d", paramnum)
-		paramnum += 1
-		whereArgs = append(whereArgs, filter.Version)
+		conds = append(conds, "version=?")
+		args = append(args, filter.Version)
 	}
 
 	if filter.Model != "" {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += fmt.Sprintf(" model=$%d", paramnum)
-		paramnum += 1
-		whereArgs = append(whereArgs, filter.Model)
+		conds = append(conds, "model=?")
+		args = append(args, filter.Model)
 	}
 
 	if filter.MCode != "" {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " where "
-		}
-		whereClause += fmt.Sprintf(" mcode like %s", sqldb.LikePlaceHolder(paramnum))
-		paramnum += 1
-		whereArgs = append(whereArgs, filter.MCode)
+		conds = append(conds, sqlhelper.LikeExpr("mcode"))
+		args = append(args, sqlhelper.LikeContains(filter.MCode))
 	}
 
+	var whereClause string
+	if len(conds) > 0 {
+		whereClause = " where " + strings.Join(conds, " and ")
+	}
 	countClause := "select count(*) from license"
 
 	countClause += whereClause
-	row := db.QueryRow(countClause, whereArgs...)
+	row := db.QueryRow(db.Rebind(countClause), args...)
 
 	var count int
 	err := row.Scan(&count)
@@ -112,7 +80,7 @@ func QueryLicenseList(query *ginparam.ListOption, filter *QueryFilter) (int, []L
 	queryClause := `select * from license`
 	finalClause := sqlhelper.BuildFinalClause(query, []string{"created_time", "expire_time"})
 	queryClause += (whereClause + finalClause)
-	rows, err := db.Queryx(queryClause, whereArgs...)
+	rows, err := db.Queryx(db.Rebind(queryClause), args...)
 	if err != nil {
 		// 没有的话，也不需要报错
 		return count, lics, nil

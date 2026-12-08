@@ -2,7 +2,7 @@ package user
 
 import (
 	"errors"
-	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -26,25 +26,21 @@ func QueryList(query *ginparam.ListOption, filter *QueryFilter) (int, []UserMode
 	db := sqldb.GetDB()
 
 	var users []UserModel = []UserModel{}
-	var paramnum int = 1
-	var whereClause string
-	var whereArgs []interface{}
-
+	var conds []string
+	var args []interface{}
 	if filter.Username != "" {
-		if whereClause != "" {
-			whereClause += " and "
-		} else {
-			whereClause += " and "
-		}
-		whereClause += fmt.Sprintf(`username like %s`, sqldb.LikePlaceHolder(paramnum))
-		whereArgs = append(whereArgs, filter.Username)
-		paramnum += 1
+		conds = append(conds, sqlhelper.LikeExpr("username"))
+		args = append(args, sqlhelper.LikeContains(filter.Username))
 	}
 
+	var whereClause string
+	if len(conds) > 0 {
+		whereClause = " where " + strings.Join(conds, " and ")
+	}
 	countClause := "select count(*) from users"
 
 	countClause += whereClause
-	row := db.QueryRow(countClause, whereArgs...)
+	row := db.QueryRow(db.Rebind(countClause), args...)
 
 	var count int
 	err := row.Scan(&count)
@@ -54,9 +50,9 @@ func QueryList(query *ginparam.ListOption, filter *QueryFilter) (int, []UserMode
 	}
 
 	queryClause := `select * from users`
-	finalClause := sqlhelper.BuildFinalClause(query, []string{"created_time", "updated_time"})
+	finalClause := sqlhelper.BuildFinalClause(query, []string{"itime", "utime"})
 	queryClause += (whereClause + finalClause)
-	rows, err := db.Queryx(queryClause, whereArgs...)
+	rows, err := db.Queryx(db.Rebind(queryClause), args...)
 	if err != nil {
 		// 没有的话，也不需要报错
 		return count, users, nil
