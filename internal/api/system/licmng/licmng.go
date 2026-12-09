@@ -135,7 +135,7 @@ func DownloadLicense(c *gin.Context) {
 	m := licmng.Get(id)
 	if m == nil {
 		ah.InsertOperationLog(i18n.Sprintf("download license"), false)
-		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "license not found"})
+		c.JSON(http.StatusNotFound, gin.H{"ret": -1, "msg": "license not found"})
 		return
 	}
 
@@ -143,19 +143,19 @@ func DownloadLicense(c *gin.Context) {
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("download license"), false)
 
-		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}
 
 	fileName := fmt.Sprintf("%s.lic", m.MCode)
 
-	c.Writer.Header().Add("Content-Disposition", "attachment; filename="+fileName)
-	c.Writer.Header().Add("Content-Type", "application/octet-stream")
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%q", fileName))
+	c.Header("Access-Control-Expose-Headers", "Content-Disposition")
+	c.Header("Content-Type", "application/octet-stream")
 
 	_, err = c.Writer.Write([]byte(content))
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("download license"), false)
-		c.JSON(http.StatusOK, gin.H{"ret": -2, "msg": err.Error()})
 		return
 	}
 
