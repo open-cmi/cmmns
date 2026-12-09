@@ -1,4 +1,4 @@
-package schema
+package upgrade
 
 import (
 	"github.com/jmoiron/sqlx"
