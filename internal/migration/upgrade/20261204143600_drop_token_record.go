@@ -25,5 +25,6 @@ func init() {
 		Description: "drop_token_record",
 		Ext:         "go",
 		Instance:    DropTokenRecordInstance{},
+		PruneSeqs:   []string{"20231117210145"},
 	})
 }

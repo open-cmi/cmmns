@@ -13,7 +13,7 @@ require (
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/jordan-wright/email v4.0.1-0.20210109023952-943e75fe5223+incompatible
 	github.com/nxadm/tail v1.4.11
-	github.com/open-cmi/gobase v1.3.1-0.20261209115917-041c9ae02dcd
+	github.com/open-cmi/gobase v1.3.1-0.20261209121456-42939b767c61
 	github.com/shirou/gopsutil/v4 v4.26.2
 	gopkg.in/yaml.v3 v3.0.1
 )
