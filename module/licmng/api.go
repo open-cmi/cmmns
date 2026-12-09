@@ -15,12 +15,18 @@ import (
 )
 
 type QueryFilter struct {
-	User     string
-	Customer string
-	Prod     string
-	Version  string
-	Model    string
-	MCode    string
+	// 权限/常驻筛选
+	User string `form:"-"`
+	Prod string `form:"prod"`
+
+	// 简略搜索（与下方详细字段二选一）
+	Keyword string `form:"keyword"`
+
+	// 详细搜索
+	Customer string `form:"customer"`
+	Version  string `form:"version"`
+	Model    string `form:"model"`
+	MCode    string `form:"mcode"`
 }
 
 func QueryLicenseList(query *ginparam.ListOption, filter *QueryFilter) (int, []LicenseModel, error) {
@@ -31,34 +37,44 @@ func QueryLicenseList(query *ginparam.ListOption, filter *QueryFilter) (int, []L
 	var conds []string
 	var args []interface{}
 
-	if filter.User != "" {
-		conds = append(conds, "username=?")
-		args = append(args, filter.User)
-	}
+	if filter != nil {
+		// 1. 权限/常驻筛选
+		if filter.User != "" {
+			conds = append(conds, "username=?")
+			args = append(args, filter.User)
+		}
 
-	if filter.Customer != "" {
-		conds = append(conds, sqlhelper.LikeExpr("customer"))
-		args = append(args, sqlhelper.LikeContains(filter.Customer))
-	}
+		if filter.Prod != "" {
+			conds = append(conds, sqlhelper.LikeExpr("prod"))
+			args = append(args, sqlhelper.LikeContains(filter.Prod))
+		}
 
-	if filter.Prod != "" {
-		conds = append(conds, sqlhelper.LikeExpr("prod"))
-		args = append(args, sqlhelper.LikeContains(filter.Prod))
-	}
+		// 2. 简略搜索与详细搜索二选一
+		if filter.Keyword != "" {
+			conds = append(conds, "("+sqlhelper.LikeExpr("customer")+" or "+sqlhelper.LikeExpr("mcode")+")")
+			kw := sqlhelper.LikeContains(filter.Keyword)
+			args = append(args, kw, kw)
+		} else {
+			if filter.Customer != "" {
+				conds = append(conds, sqlhelper.LikeExpr("customer"))
+				args = append(args, sqlhelper.LikeContains(filter.Customer))
+			}
 
-	if filter.Version != "" {
-		conds = append(conds, "version=?")
-		args = append(args, filter.Version)
-	}
+			if filter.Version != "" {
+				conds = append(conds, "version=?")
+				args = append(args, filter.Version)
+			}
 
-	if filter.Model != "" {
-		conds = append(conds, "model=?")
-		args = append(args, filter.Model)
-	}
+			if filter.Model != "" {
+				conds = append(conds, "model=?")
+				args = append(args, filter.Model)
+			}
 
-	if filter.MCode != "" {
-		conds = append(conds, sqlhelper.LikeExpr("mcode"))
-		args = append(args, sqlhelper.LikeContains(filter.MCode))
+			if filter.MCode != "" {
+				conds = append(conds, sqlhelper.LikeExpr("mcode"))
+				args = append(args, sqlhelper.LikeContains(filter.MCode))
+			}
+		}
 	}
 
 	var whereClause string

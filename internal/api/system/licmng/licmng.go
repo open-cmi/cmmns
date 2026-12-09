@@ -23,33 +23,12 @@ func QueryLicenseList(c *gin.Context) {
 	userinfo := ginparam.GetUserInfo(c)
 
 	var filter licmng.QueryFilter
+	_ = c.ShouldBindQuery(&filter)
+
 	if userinfo != nil && userinfo.Role != "admin" {
 		filter.User = userinfo.Username
-	}
-
-	customer := c.Query("customer")
-	if customer != "" {
-		filter.Customer = customer
-	}
-
-	prod := c.Query("prod")
-	if prod != "" {
-		filter.Prod = prod
-	}
-
-	version := c.Query("version")
-	if version != "" {
-		filter.Version = version
-	}
-
-	model := c.Query("model")
-	if model != "" {
-		filter.Model = model
-	}
-
-	mcode := c.Query("mcode")
-	if mcode != "" {
-		filter.MCode = mcode
+	} else {
+		filter.User = ""
 	}
 
 	count, lics, err := licmng.QueryLicenseList(&query, &filter)
