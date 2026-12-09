@@ -1,3 +1,5 @@
+//go:build linux && sdjournal
+
 package syslog
 
 import (

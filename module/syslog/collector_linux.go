@@ -1,15 +1,54 @@
 package syslog
 
 import (
+	"fmt"
 	"io"
 	"os"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/nxadm/tail"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/ticker"
 	"github.com/open-cmi/gobase/initial"
 )
+
+// RFC3164 syslog line pattern: "Nov 22 13:15:34 hostname process[1234]: message"
+var rfc3164Regex = regexp.MustCompile(`^([A-Z][a-z]{2}\s+\d+\s+\d{2}:\d{2}:\d{2})\s+(\S+)\s+([^\s\[:]+)(?:\[(\d+)\])?:\s*(.*)$`)
+
+// ParseLine parses a standard RFC3164 syslog line into Model
+func ParseLine(line string) (*Model, bool) {
+	matches := rfc3164Regex.FindStringSubmatch(strings.TrimSpace(line))
+	if len(matches) != 6 {
+		return nil, false
+	}
+
+	now := time.Now()
+	// RFC3164 timestamp lacks year; attach current year and parse in local timezone
+	tsStr := fmt.Sprintf("%d %s", now.Year(), matches[1])
+	parsedTime, err := time.ParseInLocation("2006 Jan _2 15:04:05", tsStr, time.Local)
+	if err != nil {
+		parsedTime = now
+	}
+
+	pid := 0
+	if matches[4] != "" {
+		pid, _ = strconv.Atoi(matches[4])
+	}
+
+	return &Model{
+		ID:        uuid.New().String(),
+		LogTime:   parsedTime.Unix(),
+		Hostname:  matches[2],
+		Process:   matches[3],
+		PID:       pid,
+		Message:   matches[5],
+		CreatedAt: now.Unix(),
+	}, true
+}
 
 func watchFile(filePath string) {
 	allowed := make(map[string]struct{}, len(gConf.Processes))
