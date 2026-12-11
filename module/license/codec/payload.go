@@ -22,7 +22,7 @@ type LicensePayload struct {
 	Modules    uint16 // 模块位掩码（业务层自定义）
 	Duration   uint16 // 自激活起有效天数，0xFFFF 表示永久
 	MaintUntil uint16 // 维保截止日：自 2020-01-01 起的天数，0 表示无限制
-	Serial     uint16 // license 流水号
+	Quota      uint16 // 0 表示不限制，正数表示授权上限
 }
 
 // MakeVer 将格式版本号与密钥编号打包为 1 字节。
@@ -50,7 +50,7 @@ func (p *LicensePayload) Marshal() []byte {
 	binary.BigEndian.PutUint16(b[4:], p.Modules)
 	binary.BigEndian.PutUint16(b[6:], p.Duration)
 	binary.BigEndian.PutUint16(b[8:], p.MaintUntil)
-	binary.BigEndian.PutUint16(b[10:], p.Serial)
+	binary.BigEndian.PutUint16(b[10:], p.Quota)
 	return b
 }
 
@@ -67,7 +67,7 @@ func UnmarshalPayload(b []byte) (*LicensePayload, error) {
 		Modules:    binary.BigEndian.Uint16(b[4:]),
 		Duration:   binary.BigEndian.Uint16(b[6:]),
 		MaintUntil: binary.BigEndian.Uint16(b[8:]),
-		Serial:     binary.BigEndian.Uint16(b[10:]),
+		Quota:      binary.BigEndian.Uint16(b[10:]),
 	}, nil
 }
 
@@ -90,7 +90,7 @@ type SerialPayloadParams struct {
 	Modules      uint16 // 模块位掩码（业务层定义）
 	DurationDays uint16 // 0 表示永久（自动转为 DurationPermanent），>0 表示自激活起有效天数
 	MaintUntil   string // "YYYY-MM-DD"，空表示无维保限制
-	Serial       uint16 // 流水号
+	Quota        uint16 // 0 表示不限制
 }
 
 // NewSerialPayload 校验协议参数并构造 12 字节序列号 LicensePayload。
@@ -115,6 +115,6 @@ func NewSerialPayload(p SerialPayloadParams) (*LicensePayload, error) {
 		Modules:    p.Modules,
 		Duration:   duration,
 		MaintUntil: maintDay,
-		Serial:     p.Serial,
+		Quota:      p.Quota,
 	}, nil
 }

@@ -57,7 +57,7 @@ func TestIssueAndVerify(t *testing.T) {
 		Model:    testModelStandard,
 		Modules:  testModPar | testModApr,
 		Duration: 30,
-		Serial:   1001,
+		Quota:    1001,
 	}
 	t0 := time.Now()
 	trialCode, err := Issue(trialPayload, "MCODE-A1B2-C3D4", priv)
@@ -95,7 +95,7 @@ func TestIssueAndVerify(t *testing.T) {
 		Modules:    testModPar | testModApr,
 		Duration:   DurationPermanent,
 		MaintUntil: maintDay,
-		Serial:     1002,
+		Quota:      1002,
 	}
 	proCode, err := Issue(proPayload, "MCODE-PRO", priv)
 	if err != nil {
@@ -125,7 +125,7 @@ func TestCrockfordTolerance(t *testing.T) {
 		Model:    testModelStandard,
 		Modules:  testModPar,
 		Duration: 365,
-		Serial:   42,
+		Quota:    42,
 	}
 	code, err := Issue(p, "M1", priv)
 	if err != nil {
@@ -156,7 +156,7 @@ func TestVerifyFailures(t *testing.T) {
 		Model:    testModelStandard,
 		Modules:  testModPar,
 		Duration: 30,
-		Serial:   7,
+		Quota:    7,
 	}
 	code, err := Issue(p, "MCODE-1", priv)
 	if err != nil {
@@ -207,7 +207,7 @@ func TestActivateAndCheck(t *testing.T) {
 		Model:    testModelStandard,
 		Modules:  testModPar,
 		Duration: 30,
-		Serial:   99,
+		Quota:    99,
 	}
 	code, err := Issue(p, "M-TRIAL", priv)
 	if err != nil {
@@ -247,7 +247,7 @@ func TestActivateAndCheck(t *testing.T) {
 		Modules:    testModPar | testModApr,
 		Duration:   DurationPermanent,
 		MaintUntil: maintDay,
-		Serial:     100,
+		Quota:      100,
 	}
 	permCode, err := Issue(perm, "M-PRO", priv)
 	if err != nil {
@@ -298,7 +298,7 @@ func TestKeyMarshalRoundTrip(t *testing.T) {
 		Model:    testModelStandard,
 		Modules:  testModPar,
 		Duration: 365,
-		Serial:   5,
+		Quota:    5,
 	}
 	code, err := Issue(p, "M-RT", priv2)
 	if err != nil {
@@ -325,12 +325,12 @@ func TestNewSerialPayload(t *testing.T) {
 		Modules:      testModPar | testModApr,
 		DurationDays: 0,
 		MaintUntil:   "2027-12-11",
-		Serial:       2026,
+		Quota:        2048,
 	})
 	if err != nil {
 		t.Fatalf("NewSerialPayload failed: %v", err)
 	}
-	if p.Duration != DurationPermanent || p.Modules != (testModPar|testModApr) || p.KeyID() != 1 {
+	if p.Duration != DurationPermanent || p.Modules != (testModPar|testModApr) || p.KeyID() != 1 || p.Quota != 2048 {
 		t.Fatalf("unexpected payload: %+v", p)
 	}
 
@@ -342,7 +342,7 @@ func TestNewSerialPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyCode failed: %v", err)
 	}
-	if got.Prod != testProdAsset || got.Edition != testEditionPro || got.Model != testModelStandard {
+	if got.Prod != testProdAsset || got.Edition != testEditionPro || got.Model != testModelStandard || got.Quota != 2048 {
 		t.Fatalf("unexpected decoded payload: %+v", got)
 	}
 

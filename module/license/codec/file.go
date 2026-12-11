@@ -24,6 +24,7 @@ type FileLicensePayload struct {
 	Model       string         `json:"model"`   // standard / mini
 	Customer    string         `json:"customer,omitempty"`
 	Modules     []string       `json:"modules"`
+	Quota       uint16         `json:"limit,omitempty"`
 	MCode       string         `json:"mcode,omitempty"`
 	IssuedAt    int64          `json:"iat"`
 	ExpireAt    int64          `json:"exp"`                   // 0 表示永久使用

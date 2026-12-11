@@ -31,6 +31,7 @@ type LicenseInfo struct {
 	Prod       string   `json:"prod,omitempty"`
 	Customer   string   `json:"customer,omitempty"`
 	MaintUntil string   `json:"maint_until,omitempty"`
+	Quota      uint16   `json:"quota"`
 	Modules    []string `json:"modules"`
 	MCode      string   `json:"mcode,omitempty"`
 	Mode       string   `json:"mode,omitempty"` // file / serial
@@ -59,6 +60,7 @@ func GetLicenseInfo() LicenseInfo {
 				mess.Modules = p.Modules
 				mess.ExpireTime = p.ExpireAt
 				mess.MaintUntil = p.MaintUntil
+				mess.Quota = p.Quota
 				if p.MCode != "" {
 					mess.MCode = p.MCode
 				}
@@ -75,6 +77,7 @@ func GetLicenseInfo() LicenseInfo {
 					mess.Version = mess.Edition
 					mess.Model = fmt.Sprintf("%d", p.Model)
 					mess.MaintUntil = codec.DayToDate(p.MaintUntil)
+					mess.Quota = p.Quota
 					if p.Duration != codec.DurationPermanent {
 						expDay := rec.ActivatedDay + p.Duration
 						expTime := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, int(expDay))

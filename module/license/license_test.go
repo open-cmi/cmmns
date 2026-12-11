@@ -134,7 +134,7 @@ func TestSerialLicenseEndToEnd(t *testing.T) {
 		Model:    modelStandard,
 		Modules:  modPar | modApr,
 		Duration: 30,
-		Serial:   88,
+		Quota:    88,
 	}, "MCODE-SER-01", priv)
 	if err != nil {
 		t.Fatalf("Issue failed: %v", err)
@@ -245,7 +245,7 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 		Edition:  2,
 		Model:    1,
 		Duration: codec.DurationPermanent,
-		Serial:   1,
+		Quota:    1,
 	}, "MCODE-HOOK-01", blsPriv)
 	if err != nil {
 		t.Fatalf("Issue badSerial failed: %v", err)
@@ -260,7 +260,7 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 		Edition:  2,
 		Model:    1,
 		Duration: codec.DurationPermanent,
-		Serial:   2,
+		Quota:    2,
 	}, "MCODE-HOOK-01", blsPriv)
 	if err != nil {
 		t.Fatalf("Issue goodSerial failed: %v", err)
@@ -347,7 +347,7 @@ func TestRegisterPublicKeysFSAndUnconfigured(t *testing.T) {
 		Edition:  2,
 		Model:    1,
 		Duration: codec.DurationPermanent,
-		Serial:   1,
+		Quota:    1,
 	}, "MCODE-REG-01", blsPriv)
 	if err != nil {
 		t.Fatalf("Issue serial failed: %v", err)
