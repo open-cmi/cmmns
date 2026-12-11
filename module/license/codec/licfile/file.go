@@ -20,8 +20,8 @@ var (
 )
 
 const (
-	FilePEMHeader = "-----BEGIN FLYOVER LICENSE-----"
-	FilePEMFooter = "-----END FLYOVER LICENSE-----"
+	FilePEMHeader = "-----BEGIN LICENSE-----"
+	FilePEMFooter = "-----END LICENSE-----"
 )
 
 // FileLicensePayload 为基于 Ed25519 签名的文件型 License 负载。
