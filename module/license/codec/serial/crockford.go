@@ -1,4 +1,4 @@
-package codec
+package serial
 
 import (
 	"encoding/base32"

@@ -1,4 +1,4 @@
-package codec
+package licfile
 
 import (
 	"crypto/ed25519"
@@ -8,10 +8,13 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/open-cmi/cmmns/module/license/codec"
+	"github.com/open-cmi/cmmns/module/license/codec/serial"
 )
 
 func TestIssueAndVerifyFileLicense(t *testing.T) {
-	pub, priv, err := GenerateEd25519Key()
+	pub, priv, err := codec.GenerateEd25519Key()
 	if err != nil {
 		t.Fatalf("GenerateEd25519Key failed: %v", err)
 	}
@@ -78,7 +81,7 @@ func TestIssueAndVerifyFileLicense(t *testing.T) {
 }
 
 func TestFileLicenseTamperAndUnknownKid(t *testing.T) {
-	pub, priv, err := GenerateEd25519Key()
+	pub, priv, err := codec.GenerateEd25519Key()
 	if err != nil {
 		t.Fatalf("GenerateEd25519Key failed: %v", err)
 	}
@@ -123,23 +126,23 @@ func TestKeyFilesRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 
 	// Ed25519 密钥文件往返
-	edPub, edPriv, err := GenerateEd25519Key()
+	edPub, edPriv, err := codec.GenerateEd25519Key()
 	if err != nil {
 		t.Fatalf("GenerateEd25519Key failed: %v", err)
 	}
 	edPath := filepath.Join(dir, "ed25519_v2_1.pem")
-	if err := SaveEd25519PrivateKeyFile(edPath, edPriv); err != nil {
+	if err := codec.SaveEd25519PrivateKeyFile(edPath, edPriv); err != nil {
 		t.Fatalf("SaveEd25519PrivateKeyFile failed: %v", err)
 	}
-	edPriv2, err := LoadEd25519PrivateKeyFile(edPath)
+	edPriv2, err := codec.LoadEd25519PrivateKeyFile(edPath)
 	if err != nil {
 		t.Fatalf("LoadEd25519PrivateKeyFile failed: %v", err)
 	}
-	edPubPEM, err := MarshalEd25519PublicKeyPEM(edPub)
+	edPubPEM, err := codec.MarshalEd25519PublicKeyPEM(edPub)
 	if err != nil {
 		t.Fatalf("MarshalEd25519PublicKeyPEM failed: %v", err)
 	}
-	edPub2, err := ParseEd25519PublicKeyPEM(edPubPEM)
+	edPub2, err := codec.ParseEd25519PublicKeyPEM(edPubPEM)
 	if err != nil {
 		t.Fatalf("ParseEd25519PublicKeyPEM failed: %v", err)
 	}
@@ -148,15 +151,15 @@ func TestKeyFilesRoundTrip(t *testing.T) {
 	}
 
 	// BLS 密钥文件往返
-	blsPriv, blsPub, err := GenerateKey()
+	blsPriv, blsPub, err := serial.GenerateKey()
 	if err != nil {
 		t.Fatalf("GenerateKey failed: %v", err)
 	}
 	blsPath := filepath.Join(dir, "bls_v2_1.pem")
-	if err := SaveBLSPrivateKeyFile(blsPath, blsPriv); err != nil {
+	if err := codec.SaveBLSPrivateKeyFile(blsPath, blsPriv); err != nil {
 		t.Fatalf("SaveBLSPrivateKeyFile failed: %v", err)
 	}
-	blsPriv2, err := LoadBLSPrivateKeyFile(blsPath)
+	blsPriv2, err := codec.LoadBLSPrivateKeyFile(blsPath)
 	if err != nil {
 		t.Fatalf("LoadBLSPrivateKeyFile failed: %v", err)
 	}
@@ -166,56 +169,56 @@ func TestKeyFilesRoundTrip(t *testing.T) {
 }
 
 func TestParsePublicKeyMaps(t *testing.T) {
-	edPub, _, err := GenerateEd25519Key()
+	edPub, _, err := codec.GenerateEd25519Key()
 	if err != nil {
 		t.Fatalf("GenerateEd25519Key failed: %v", err)
 	}
-	edPEM, err := MarshalEd25519PublicKeyPEM(edPub)
+	edPEM, err := codec.MarshalEd25519PublicKeyPEM(edPub)
 	if err != nil {
 		t.Fatalf("MarshalEd25519PublicKeyPEM failed: %v", err)
 	}
-	edMap, err := ParseEd25519PublicKeyMap(map[uint8]string{1: string(edPEM), 2: ""})
+	edMap, err := codec.ParseEd25519PublicKeyMap(map[uint8]string{1: string(edPEM), 2: ""})
 	if err != nil || len(edMap) != 1 || !edMap[1].Equal(edPub) {
 		t.Fatalf("ParseEd25519PublicKeyMap failed: err=%v, map=%v", err, edMap)
 	}
 
-	_, blsPub, err := GenerateKey()
+	_, blsPub, err := serial.GenerateKey()
 	if err != nil {
 		t.Fatalf("GenerateKey failed: %v", err)
 	}
-	blsPEM, err := MarshalBLSPublicKeyPEM(blsPub)
+	blsPEM, err := codec.MarshalBLSPublicKeyPEM(blsPub)
 	if err != nil {
 		t.Fatalf("MarshalBLSPublicKeyPEM failed: %v", err)
 	}
-	blsMap, err := ParseBLSPublicKeyMap(map[uint8]string{1: string(blsPEM), 2: ""})
+	blsMap, err := codec.ParseBLSPublicKeyMap(map[uint8]string{1: string(blsPEM), 2: ""})
 	if err != nil || len(blsMap) != 1 || !blsMap[1].Equal(blsPub) {
 		t.Fatalf("ParseBLSPublicKeyMap failed: err=%v, map=%v", err, blsMap)
 	}
 }
 
 func TestLoadPEMMapFromFS(t *testing.T) {
-	edPub1, _, err := GenerateEd25519Key()
+	edPub1, _, err := codec.GenerateEd25519Key()
 	if err != nil {
 		t.Fatalf("GenerateEd25519Key failed: %v", err)
 	}
-	edPEM1, err := MarshalEd25519PublicKeyPEM(edPub1)
+	edPEM1, err := codec.MarshalEd25519PublicKeyPEM(edPub1)
 	if err != nil {
 		t.Fatalf("MarshalEd25519PublicKeyPEM failed: %v", err)
 	}
-	edPub2, _, err := GenerateEd25519Key()
+	edPub2, _, err := codec.GenerateEd25519Key()
 	if err != nil {
 		t.Fatalf("GenerateEd25519Key failed: %v", err)
 	}
-	edPEM2, err := MarshalEd25519PublicKeyPEM(edPub2)
+	edPEM2, err := codec.MarshalEd25519PublicKeyPEM(edPub2)
 	if err != nil {
 		t.Fatalf("MarshalEd25519PublicKeyPEM failed: %v", err)
 	}
 
-	_, blsPub1, err := GenerateKey()
+	_, blsPub1, err := serial.GenerateKey()
 	if err != nil {
 		t.Fatalf("GenerateKey failed: %v", err)
 	}
-	blsPEM1, err := MarshalBLSPublicKeyPEM(blsPub1)
+	blsPEM1, err := codec.MarshalBLSPublicKeyPEM(blsPub1)
 	if err != nil {
 		t.Fatalf("MarshalBLSPublicKeyPEM failed: %v", err)
 	}
@@ -227,25 +230,23 @@ func TestLoadPEMMapFromFS(t *testing.T) {
 		"pubkeys/bls/1.pem":         &fstest.MapFile{Data: blsPEM1},
 	}
 
-	edPEMs, err := loadPEMMapFromFS(fsys, "pubkeys/ed25519")
+	edMap, err := codec.LoadEd25519PublicKeysFromFS(fsys, "pubkeys/ed25519")
 	if err != nil {
-		t.Fatalf("loadPEMMapFromFS ed25519 failed: %v", err)
+		t.Fatalf("LoadEd25519PublicKeysFromFS failed: %v", err)
 	}
-	edMap, err := ParseEd25519PublicKeyMap(edPEMs)
-	if err != nil || len(edMap) != 2 || !edMap[1].Equal(edPub1) || !edMap[2].Equal(edPub2) {
+	if len(edMap) != 2 || !edMap[1].Equal(edPub1) || !edMap[2].Equal(edPub2) {
 		t.Fatalf("ParseEd25519PublicKeyMap failed: err=%v, map=%v", err, edMap)
 	}
 
-	blsPEMs, err := loadPEMMapFromFS(fsys, "pubkeys/bls")
+	blsMap, err := codec.LoadBLSPublicKeysFromFS(fsys, "pubkeys/bls")
 	if err != nil {
-		t.Fatalf("loadPEMMapFromFS bls failed: %v", err)
+		t.Fatalf("LoadBLSPublicKeysFromFS failed: %v", err)
 	}
-	blsMap, err := ParseBLSPublicKeyMap(blsPEMs)
-	if err != nil || len(blsMap) != 1 || !blsMap[1].Equal(blsPub1) {
+	if len(blsMap) != 1 || !blsMap[1].Equal(blsPub1) {
 		t.Fatalf("ParseBLSPublicKeyMap failed: err=%v, map=%v", err, blsMap)
 	}
 
-	emptyMap, err := loadPEMMapFromFS(fsys, "pubkeys/missing")
+	emptyMap, err := codec.LoadEd25519PublicKeysFromFS(fsys, "pubkeys/missing")
 	if err != nil || len(emptyMap) != 0 {
 		t.Fatalf("expected empty map for missing dir, got err=%v, map=%v", err, emptyMap)
 	}
@@ -254,7 +255,7 @@ func TestLoadPEMMapFromFS(t *testing.T) {
 		badFS := fstest.MapFS{
 			"pubkeys/ed25519/" + badName: &fstest.MapFile{Data: edPEM1},
 		}
-		if _, err := loadPEMMapFromFS(badFS, "pubkeys/ed25519"); err == nil {
+		if _, err := codec.LoadEd25519PublicKeysFromFS(badFS, "pubkeys/ed25519"); err == nil {
 			t.Fatalf("expected error for invalid filename %q", badName)
 		}
 	}

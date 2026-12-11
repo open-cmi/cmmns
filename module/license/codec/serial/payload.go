@@ -1,10 +1,12 @@
-package codec
+package serial
 
 import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"fmt"
+
+	"github.com/open-cmi/cmmns/module/license/codec"
 )
 
 const (
@@ -98,7 +100,7 @@ func NewSerialPayload(p SerialPayloadParams) (*LicensePayload, error) {
 	if p.KID > 15 {
 		return nil, fmt.Errorf("invalid kid %d: must be 0..15", p.KID)
 	}
-	maintDay, err := DateToDay(p.MaintUntil)
+	maintDay, err := codec.DateToDay(p.MaintUntil)
 	if err != nil {
 		return nil, err
 	}

@@ -1,20 +1,21 @@
-package codec
+package serial
 
 import (
 	"crypto/rand"
-	"errors"
 	"time"
 
 	"github.com/cloudflare/circl/sign/bls"
+	"github.com/open-cmi/cmmns/module/license/codec"
 )
 
 const SigLen = 48
 
 var (
-	ErrFormat  = errors.New("激活码格式错误")
-	ErrSign    = errors.New("激活码无效或与本机不匹配")
-	ErrExpired = errors.New("授权已过期")
-	ErrClock   = errors.New("检测到系统时间异常")
+	ErrFormat       = codec.ErrFormat
+	ErrSign         = codec.ErrSign
+	ErrExpired      = codec.ErrExpired
+	ErrClock        = codec.ErrClock
+	ErrMaintExpired = codec.ErrMaintExpired
 )
 
 var epoch = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -125,7 +126,7 @@ func Activate(code, localMCode, releaseDate string, pubKeys map[uint8]*bls.Publi
 		return nil, err
 	}
 	if p.MaintUntil > 0 {
-		if err := CheckMaintenance(releaseDate, DayToDate(p.MaintUntil)); err != nil {
+		if err := codec.CheckMaintenance(releaseDate, codec.DayToDate(p.MaintUntil)); err != nil {
 			return nil, err
 		}
 	}
@@ -151,7 +152,7 @@ func Check(localMCode, releaseDate string, pubKeys map[uint8]*bls.PublicKey[bls.
 		return nil, err
 	}
 	if p.MaintUntil > 0 {
-		if err := CheckMaintenance(releaseDate, DayToDate(p.MaintUntil)); err != nil {
+		if err := codec.CheckMaintenance(releaseDate, codec.DayToDate(p.MaintUntil)); err != nil {
 			return nil, err
 		}
 	}

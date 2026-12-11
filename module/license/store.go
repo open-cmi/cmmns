@@ -9,7 +9,7 @@ import (
 	"fmt"
 
 	"github.com/open-cmi/cmmns/module/dbkv"
-	"github.com/open-cmi/cmmns/module/license/codec"
+	"github.com/open-cmi/cmmns/module/license/codec/serial"
 )
 
 const serialKVKey = "license-serial-record"
@@ -39,14 +39,14 @@ func hasSerialRecord() bool {
 	return ok && val != ""
 }
 
-func (s *kvActStore) computeMAC(rec *codec.ActRecord) string {
+func (s *kvActStore) computeMAC(rec *serial.ActRecord) string {
 	key := sha256.Sum256([]byte("flyover-act-store|" + s.mcode))
 	h := hmac.New(sha256.New, key[:])
 	fmt.Fprintf(h, "%s|%d|%d", rec.Code, rec.ActivatedDay, rec.LastSeenDay)
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func (s *kvActStore) Load() (*codec.ActRecord, error) {
+func (s *kvActStore) Load() (*serial.ActRecord, error) {
 	raw, ok := kvGet(serialKVKey)
 	if !ok || raw == "" {
 		return nil, errors.New("serial activation record not found")
@@ -58,7 +58,7 @@ func (s *kvActStore) Load() (*codec.ActRecord, error) {
 	if rf.Code == "" {
 		return nil, errors.New("invalid serial activation record")
 	}
-	rec := &codec.ActRecord{
+	rec := &serial.ActRecord{
 		Code:         rf.Code,
 		ActivatedDay: rf.ActivatedDay,
 		LastSeenDay:  rf.LastSeenDay,
@@ -72,7 +72,7 @@ func (s *kvActStore) Load() (*codec.ActRecord, error) {
 	return rec, nil
 }
 
-func (s *kvActStore) Save(rec *codec.ActRecord) error {
+func (s *kvActStore) Save(rec *serial.ActRecord) error {
 	rf := serialRecord{
 		Code:         rec.Code,
 		ActivatedDay: rec.ActivatedDay,

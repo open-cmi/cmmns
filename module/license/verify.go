@@ -6,7 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/open-cmi/cmmns/module/license/codec"
+	"github.com/open-cmi/cmmns/module/license/codec/licfile"
+	"github.com/open-cmi/cmmns/module/license/codec/serial"
 	"github.com/open-cmi/gobase/essential/cli"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/ticker"
@@ -29,7 +30,7 @@ func VerifyLicenseContent(content string) error {
 		return err
 	}
 	mcode := getDeviceID()
-	p, err := codec.VerifyFileLicense(content, mcode, getReleaseDate(), nowFunc(), pubKeys)
+	p, err := licfile.VerifyFileLicense(content, mcode, getReleaseDate(), nowFunc(), pubKeys)
 	if err != nil {
 		return err
 	}
@@ -94,7 +95,7 @@ func CheckLicenseValid() {
 	}
 	mcode := getDeviceID()
 	store := newKVActStore(mcode)
-	p, err := codec.Check(mcode, getReleaseDate(), blsPubs, store, nowFunc())
+	p, err := serial.Check(mcode, getReleaseDate(), blsPubs, store, nowFunc())
 	if err != nil {
 		setLicenseVerifyError(err)
 		logger.Errorf("serial license check failed: %s\n", err.Error())

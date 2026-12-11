@@ -8,15 +8,17 @@ import (
 
 	"github.com/cloudflare/circl/sign/bls"
 	"github.com/open-cmi/cmmns/module/license/codec"
+	"github.com/open-cmi/cmmns/module/license/codec/licfile"
+	"github.com/open-cmi/cmmns/module/license/codec/serial"
 )
 
 var ErrPublicKeysNotConfigured = errors.New("license public keys not configured")
 
 // VerifiedLicense 是 cmmns 基础验签通过后传递给上层业务校验的通用信息。
 type VerifiedLicense struct {
-	Mode   string                    // "file" / "serial"
-	File   *codec.FileLicensePayload // Mode == "file" 时非空
-	Serial *codec.LicensePayload     // Mode == "serial" 时非空
+	Mode   string                      // "file" / "serial"
+	File   *licfile.FileLicensePayload // Mode == "file" 时非空
+	Serial *serial.LicensePayload      // Mode == "serial" 时非空
 	MCode  string
 }
 
@@ -24,7 +26,7 @@ type VerifiedLicense struct {
 type BusinessValidator func(lic *VerifiedLicense) error
 
 // SerialFormatter 由上层业务注册，用于将序列号里的数字枚举翻译为展示字段。
-type SerialFormatter func(p *codec.LicensePayload, info *LicenseInfo)
+type SerialFormatter func(p *serial.LicensePayload, info *LicenseInfo)
 
 var (
 	hookMu          sync.RWMutex
@@ -126,7 +128,7 @@ func runValidators(lic *VerifiedLicense) error {
 	return nil
 }
 
-func formatSerialInfo(p *codec.LicensePayload, info *LicenseInfo) {
+func formatSerialInfo(p *serial.LicensePayload, info *LicenseInfo) {
 	hookMu.RLock()
 	fn := serialFormatter
 	hookMu.RUnlock()

@@ -1,4 +1,4 @@
-package codec
+package licfile
 
 import (
 	"crypto/ed25519"
@@ -8,6 +8,15 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/open-cmi/cmmns/module/license/codec"
+)
+
+var (
+	ErrFormat       = codec.ErrFormat
+	ErrSign         = codec.ErrSign
+	ErrExpired      = codec.ErrExpired
+	ErrMaintExpired = codec.ErrMaintExpired
 )
 
 const (
@@ -24,7 +33,7 @@ type FileLicensePayload struct {
 	Model       string         `json:"model"`   // standard / mini
 	Customer    string         `json:"customer,omitempty"`
 	Modules     []string       `json:"modules"`
-	Quota       uint16         `json:"limit,omitempty"`
+	Quota       uint16         `json:"quota,omitempty"`
 	MCode       string         `json:"mcode,omitempty"`
 	IssuedAt    int64          `json:"iat"`
 	ExpireAt    int64          `json:"exp"`                   // 0 表示永久使用
@@ -94,7 +103,7 @@ func VerifyFileLicense(content, localMCode, releaseDate string, now time.Time, p
 		return nil, ErrExpired
 	}
 	if p.MaintUntil != "" {
-		if err := CheckMaintenance(releaseDate, p.MaintUntil); err != nil {
+		if err := codec.CheckMaintenance(releaseDate, p.MaintUntil); err != nil {
 			return nil, err
 		}
 	}

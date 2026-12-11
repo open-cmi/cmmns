@@ -86,6 +86,29 @@ func LoadEd25519PrivateKeyFile(path string) (ed25519.PrivateKey, error) {
 	return ParseEd25519PrivateKeyPEM(data)
 }
 
+// BLS key serialization helpers are shared by serial signing and key tools.
+func MarshalPrivateKey(priv *bls.PrivateKey[bls.KeyG2SigG1]) ([]byte, error) {
+	return priv.MarshalBinary()
+}
+
+func UnmarshalPrivateKey(data []byte) (*bls.PrivateKey[bls.KeyG2SigG1], error) {
+	var priv bls.PrivateKey[bls.KeyG2SigG1]
+	if err := priv.UnmarshalBinary(data); err != nil {
+		return nil, err
+	}
+	return &priv, nil
+}
+
+func MarshalPublicKey(pub *bls.PublicKey[bls.KeyG2SigG1]) ([]byte, error) { return pub.MarshalBinary() }
+
+func UnmarshalPublicKey(data []byte) (*bls.PublicKey[bls.KeyG2SigG1], error) {
+	var pub bls.PublicKey[bls.KeyG2SigG1]
+	if err := pub.UnmarshalBinary(data); err != nil {
+		return nil, err
+	}
+	return &pub, nil
+}
+
 // SaveBLSPrivateKeyFile 将 BLS12-381 私钥以 PEM 格式、0600 权限写入文件。
 func SaveBLSPrivateKeyFile(path string, priv *bls.PrivateKey[bls.KeyG2SigG1]) error {
 	raw, err := MarshalPrivateKey(priv)

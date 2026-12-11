@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+var epoch = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+
 // ErrMaintExpired indicates the release date exceeds the maintenance period.
 
 var ErrMaintExpired = errors.New("版本发布日超出维保期")

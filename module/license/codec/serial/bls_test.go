@@ -1,4 +1,4 @@
-package codec
+package serial
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/cloudflare/circl/sign/bls"
+	"github.com/open-cmi/cmmns/module/license/codec"
 )
 
 const (
@@ -83,7 +84,7 @@ func TestIssueAndVerify(t *testing.T) {
 	t.Logf("签发耗时: %v, 验签耗时: %v", signCost, verifyCost)
 
 	// 2. Pro（永久使用 + 维保截止到 2027-12-11，绑定机器码）
-	maintDay, err := DateToDay("2027-12-11")
+	maintDay, err := codec.DateToDay("2027-12-11")
 	if err != nil {
 		t.Fatalf("DateToDay failed: %v", err)
 	}
@@ -235,7 +236,7 @@ func TestActivateAndCheck(t *testing.T) {
 	}
 
 	// Pro 永久授权 + 维保截止到 2027-12-11
-	maintDay, err := DateToDay("2027-12-11")
+	maintDay, err := codec.DateToDay("2027-12-11")
 	if err != nil {
 		t.Fatalf("DateToDay failed: %v", err)
 	}

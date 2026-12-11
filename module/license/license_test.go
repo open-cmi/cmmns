@@ -11,6 +11,8 @@ import (
 
 	"github.com/cloudflare/circl/sign/bls"
 	"github.com/open-cmi/cmmns/module/license/codec"
+	"github.com/open-cmi/cmmns/module/license/codec/licfile"
+	"github.com/open-cmi/cmmns/module/license/codec/serial"
 )
 
 func setupTestEnv(t *testing.T, mcode, releaseDate string, now time.Time) map[string]string {
@@ -63,7 +65,7 @@ func TestFileLicenseEndToEnd(t *testing.T) {
 		return map[uint8]ed25519.PublicKey{1: pub}, nil
 	}
 
-	content, err := codec.IssueFileLicense(1, &codec.FileLicensePayload{
+	content, err := licfile.IssueFileLicense(1, &licfile.FileLicensePayload{
 		LicenseID:  "lic-file-1",
 		Prod:       "asset",
 		Edition:    "pro",
@@ -110,7 +112,7 @@ func TestSerialLicenseEndToEnd(t *testing.T) {
 	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	memKV := setupTestEnv(t, "MCODE-SER-01", "2026-12-11", now)
 
-	priv, pub, err := codec.GenerateKey()
+	priv, pub, err := serial.GenerateKey()
 	if err != nil {
 		t.Fatalf("GenerateKey failed: %v", err)
 	}
@@ -127,8 +129,8 @@ func TestSerialLicenseEndToEnd(t *testing.T) {
 		modApr        uint16 = 1 << 1
 	)
 
-	serial, err := codec.Issue(&codec.LicensePayload{
-		Ver:      codec.MakeVer(codec.FormatVersionV2, 1),
+	serial, err := serial.Issue(&serial.LicensePayload{
+		Ver:      serial.MakeVer(serial.FormatVersionV2, 1),
 		Prod:     prodAsset,
 		Edition:  editionTrial,
 		Model:    modelStandard,
@@ -197,7 +199,7 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 		}
 		return nil
 	})
-	RegisterSerialFormatter(func(p *codec.LicensePayload, info *LicenseInfo) {
+	RegisterSerialFormatter(func(p *serial.LicensePayload, info *LicenseInfo) {
 		if p.Prod == 1 {
 			info.Prod = "asset"
 		}
@@ -215,7 +217,7 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 	getEd25519PubKeys = func() (map[uint8]ed25519.PublicKey, error) {
 		return map[uint8]ed25519.PublicKey{1: pub}, nil
 	}
-	badFile, err := codec.IssueFileLicense(1, &codec.FileLicensePayload{
+	badFile, err := licfile.IssueFileLicense(1, &licfile.FileLicensePayload{
 		LicenseID: "lic-bad-prod",
 		Prod:      "other-prod",
 		Edition:   "pro",
@@ -232,19 +234,19 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 	}
 
 	// 2. 序列号模式被业务回调拦截 + 正常通过后由 formatter 翻译展示字段
-	blsPriv, blsPub, err := codec.GenerateKey()
+	blsPriv, blsPub, err := serial.GenerateKey()
 	if err != nil {
 		t.Fatalf("GenerateKey failed: %v", err)
 	}
 	getBLSPubKeys = func() (map[uint8]*bls.PublicKey[bls.KeyG2SigG1], error) {
 		return map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: blsPub}, nil
 	}
-	badSerial, err := codec.Issue(&codec.LicensePayload{
-		Ver:      codec.MakeVer(codec.FormatVersionV2, 1),
+	badSerial, err := serial.Issue(&serial.LicensePayload{
+		Ver:      serial.MakeVer(serial.FormatVersionV2, 1),
 		Prod:     9,
 		Edition:  2,
 		Model:    1,
-		Duration: codec.DurationPermanent,
+		Duration: serial.DurationPermanent,
 		Quota:    1,
 	}, "MCODE-HOOK-01", blsPriv)
 	if err != nil {
@@ -254,12 +256,12 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 		t.Fatal("expected business validator to reject serial with prod=9")
 	}
 
-	goodSerial, err := codec.Issue(&codec.LicensePayload{
-		Ver:      codec.MakeVer(codec.FormatVersionV2, 1),
+	goodSerial, err := serial.Issue(&serial.LicensePayload{
+		Ver:      serial.MakeVer(serial.FormatVersionV2, 1),
 		Prod:     1,
 		Edition:  2,
 		Model:    1,
-		Duration: codec.DurationPermanent,
+		Duration: serial.DurationPermanent,
 		Quota:    2,
 	}, "MCODE-HOOK-01", blsPriv)
 	if err != nil {
@@ -308,7 +310,7 @@ func TestRegisterPublicKeysFSAndUnconfigured(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MarshalEd25519PublicKeyPEM failed: %v", err)
 	}
-	blsPriv, blsPub, err := codec.GenerateKey()
+	blsPriv, blsPub, err := serial.GenerateKey()
 	if err != nil {
 		t.Fatalf("GenerateKey failed: %v", err)
 	}
@@ -325,7 +327,7 @@ func TestRegisterPublicKeysFSAndUnconfigured(t *testing.T) {
 		t.Fatalf("RegisterPublicKeysFS failed: %v", err)
 	}
 
-	licText, err := codec.IssueFileLicense(1, &codec.FileLicensePayload{
+	licText, err := licfile.IssueFileLicense(1, &licfile.FileLicensePayload{
 		LicenseID: "lic-reg-1",
 		Prod:      "asset",
 		Edition:   "pro",
@@ -341,12 +343,12 @@ func TestRegisterPublicKeysFSAndUnconfigured(t *testing.T) {
 		t.Fatalf("VerifyLicenseContent after RegisterPublicKeysFS failed: %v", err)
 	}
 
-	serial, err := codec.Issue(&codec.LicensePayload{
-		Ver:      codec.MakeVer(codec.FormatVersionV2, 1),
+	serial, err := serial.Issue(&serial.LicensePayload{
+		Ver:      serial.MakeVer(serial.FormatVersionV2, 1),
 		Prod:     1,
 		Edition:  2,
 		Model:    1,
-		Duration: codec.DurationPermanent,
+		Duration: serial.DurationPermanent,
 		Quota:    1,
 	}, "MCODE-REG-01", blsPriv)
 	if err != nil {
