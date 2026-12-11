@@ -26,19 +26,18 @@ const (
 
 // FileLicensePayload 为基于 Ed25519 签名的文件型 License 负载。
 type FileLicensePayload struct {
-	LicenseID   string         `json:"lid"`
-	Prod        string         `json:"prod"`
-	SoftVersion string         `json:"soft_ver,omitempty"`
-	Edition     string         `json:"edition"` // trial / pro
-	Model       string         `json:"model"`   // standard / mini
-	Customer    string         `json:"customer,omitempty"`
-	Modules     []string       `json:"modules"`
-	Quota       uint16         `json:"quota,omitempty"`
-	MCode       string         `json:"mcode,omitempty"`
-	IssuedAt    int64          `json:"iat"`
-	ExpireAt    int64          `json:"exp"`                   // 0 表示永久使用
-	MaintUntil  string         `json:"maint_until,omitempty"` // YYYY-MM-DD，空表示无维保限制
-	Extra       map[string]any `json:"extra,omitempty"`
+	LicenseID  string         `json:"lid"`
+	Prod       string         `json:"prod"`
+	Edition    string         `json:"edition"` // trial / pro
+	Model      string         `json:"model"`   // standard / mini
+	Customer   string         `json:"customer,omitempty"`
+	Modules    []string       `json:"modules"`
+	Quota      uint16         `json:"quota,omitempty"`
+	MCode      string         `json:"mcode,omitempty"`
+	IssuedAt   int64          `json:"iat"`
+	ExpireAt   int64          `json:"exp"`                   // 0 表示永久使用
+	MaintUntil string         `json:"maint_until,omitempty"` // YYYY-MM-DD，空表示无维保限制
+	Extra      map[string]any `json:"extra,omitempty"`
 }
 
 // IssueFileLicense 使用 Ed25519 私钥签发 PEM 包裹的 v2 License 文件内容。
@@ -52,14 +51,14 @@ func IssueFileLicense(kid uint8, p *FileLicensePayload, priv ed25519.PrivateKey)
 	}
 	payloadB64 := base64.RawURLEncoding.EncodeToString(rawJSON)
 	body := fmt.Sprintf("v2.%d.%s", kid, payloadB64)
-	sig := ed25519.Sign(priv, []byte("flyover-licfile-v2|"+body))
+	sig := ed25519.Sign(priv, []byte("v2|"+body))
 	sigB64 := base64.RawURLEncoding.EncodeToString(sig)
 
 	return fmt.Sprintf("%s\n%s.%s\n%s\n", FilePEMHeader, body, sigB64, FilePEMFooter), nil
 }
 
 // VerifyFileLicense 解析并验证 Ed25519 License 文件（支持 PEM 包裹或纯 v2.<kid>.<payload>.<sig> 文本）。
-func VerifyFileLicense(content, localMCode, releaseDate string, now time.Time, pubKeys map[uint8]ed25519.PublicKey) (*FileLicensePayload, error) {
+func VerifyFileLicense(content, localMCode string, now time.Time, pubKeys map[uint8]ed25519.PublicKey) (*FileLicensePayload, error) {
 	token := stripFilePEM(content)
 	parts := strings.Split(token, ".")
 	if len(parts) != 4 || parts[0] != "v2" {
@@ -102,12 +101,16 @@ func VerifyFileLicense(content, localMCode, releaseDate string, now time.Time, p
 	if p.ExpireAt > 0 && now.Unix() > p.ExpireAt {
 		return nil, ErrExpired
 	}
-	if p.MaintUntil != "" {
-		if err := codec.CheckMaintenance(releaseDate, p.MaintUntil); err != nil {
-			return nil, err
-		}
-	}
 	return &p, nil
+}
+
+// CheckUpgradeMaintenance checks whether the target release date is covered by
+// the maintenance period in a verified file license.
+func CheckUpgradeMaintenance(p *FileLicensePayload, targetReleaseDate string) error {
+	if p == nil {
+		return codec.ErrFormat
+	}
+	return codec.CheckMaintenance(targetReleaseDate, p.MaintUntil)
 }
 
 func stripFilePEM(content string) string {

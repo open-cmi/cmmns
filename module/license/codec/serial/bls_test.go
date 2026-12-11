@@ -39,6 +39,14 @@ func (s *memStore) Save(rec *ActRecord) error {
 	return nil
 }
 
+func dayFor(date string) uint16 {
+	day, err := codec.DateToDay(date)
+	if err != nil {
+		panic(err)
+	}
+	return day
+}
+
 func TestIssueAndVerify(t *testing.T) {
 	priv, pub, err := GenerateKey()
 	if err != nil {
@@ -52,13 +60,13 @@ func TestIssueAndVerify(t *testing.T) {
 
 	// 1. Trial（30 天，绑定机器码）
 	trialPayload := &LicensePayload{
-		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     testProdAsset,
-		Edition:  testEditionTrial,
-		Model:    testModelStandard,
-		Modules:  testModPar | testModApr,
-		Duration: 30,
-		Quota:    1001,
+		Ver:       MakeVer(FormatVersionV2, 1),
+		Prod:      testProdAsset,
+		Edition:   testEditionTrial,
+		Model:     testModelStandard,
+		Modules:   testModPar | testModApr,
+		ExpireDay: dayFor("2027-01-10"),
+		Quota:     1001,
 	}
 	t0 := time.Now()
 	trialCode, err := Issue(trialPayload, "MCODE-A1B2-C3D4", priv)
@@ -94,7 +102,7 @@ func TestIssueAndVerify(t *testing.T) {
 		Edition:    testEditionPro,
 		Model:      testModelMini,
 		Modules:    testModPar | testModApr,
-		Duration:   DurationPermanent,
+		ExpireDay:  0,
 		MaintUntil: maintDay,
 		Quota:      1002,
 	}
@@ -120,13 +128,13 @@ func TestCrockfordTolerance(t *testing.T) {
 	pubKeys := map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: pub}
 
 	p := &LicensePayload{
-		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     testProdAsset,
-		Edition:  testEditionPro,
-		Model:    testModelStandard,
-		Modules:  testModPar,
-		Duration: 365,
-		Quota:    42,
+		Ver:       MakeVer(FormatVersionV2, 1),
+		Prod:      testProdAsset,
+		Edition:   testEditionPro,
+		Model:     testModelStandard,
+		Modules:   testModPar,
+		ExpireDay: dayFor("2100-01-01"),
+		Quota:     42,
 	}
 	code, err := Issue(p, "M1", priv)
 	if err != nil {
@@ -151,13 +159,13 @@ func TestVerifyFailures(t *testing.T) {
 	pubKeys := map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: pub}
 
 	p := &LicensePayload{
-		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     testProdAsset,
-		Edition:  testEditionPro,
-		Model:    testModelStandard,
-		Modules:  testModPar,
-		Duration: 30,
-		Quota:    7,
+		Ver:       MakeVer(FormatVersionV2, 1),
+		Prod:      testProdAsset,
+		Edition:   testEditionPro,
+		Model:     testModelStandard,
+		Modules:   testModPar,
+		ExpireDay: dayFor("2100-01-01"),
+		Quota:     7,
 	}
 	code, err := Issue(p, "MCODE-1", priv)
 	if err != nil {
@@ -202,13 +210,13 @@ func TestActivateAndCheck(t *testing.T) {
 
 	// 30 天试用
 	p := &LicensePayload{
-		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     testProdAsset,
-		Edition:  testEditionTrial,
-		Model:    testModelStandard,
-		Modules:  testModPar,
-		Duration: 30,
-		Quota:    99,
+		Ver:       MakeVer(FormatVersionV2, 1),
+		Prod:      testProdAsset,
+		Edition:   testEditionTrial,
+		Model:     testModelStandard,
+		Modules:   testModPar,
+		ExpireDay: dayNumber(baseTime.AddDate(0, 0, 30)),
+		Quota:     99,
 	}
 	code, err := Issue(p, "M-TRIAL", priv)
 	if err != nil {
@@ -216,23 +224,26 @@ func TestActivateAndCheck(t *testing.T) {
 	}
 
 	store := &memStore{}
-	if _, err := Activate(code, "M-TRIAL", "2026-12-11", pubKeys, store, baseTime); err != nil {
+	if _, err := Activate(code, "M-TRIAL", pubKeys, store, baseTime); err != nil {
 		t.Fatalf("Activate failed: %v", err)
 	}
 
 	// 第 10 天：正常
-	if _, err := Check("M-TRIAL", "2026-12-11", pubKeys, store, baseTime.AddDate(0, 0, 10)); err != nil {
+	if _, err := Check("M-TRIAL", pubKeys, store, baseTime.AddDate(0, 0, 10)); err != nil {
 		t.Fatalf("Check at day 10 failed: %v", err)
 	}
 
 	// 时钟回拨超过 1 天（回到第 5 天）：ErrClock
-	if _, err := Check("M-TRIAL", "2026-12-11", pubKeys, store, baseTime.AddDate(0, 0, 5)); !errors.Is(err, ErrClock) {
+	if _, err := Check("M-TRIAL", pubKeys, store, baseTime.AddDate(0, 0, 5)); !errors.Is(err, ErrClock) {
 		t.Fatalf("expected ErrClock, got %v", err)
 	}
 
-	// 第 30 天：到期 ErrExpired
-	if _, err := Check("M-TRIAL", "2026-12-11", pubKeys, store, baseTime.AddDate(0, 0, 30)); !errors.Is(err, ErrExpired) {
-		t.Fatalf("expected ErrExpired at day 30, got %v", err)
+	// 到期日当天仍有效，次日过期。
+	if _, err := Check("M-TRIAL", pubKeys, store, baseTime.AddDate(0, 0, 30)); err != nil {
+		t.Fatalf("expected valid on expire day, got %v", err)
+	}
+	if _, err := Check("M-TRIAL", pubKeys, store, baseTime.AddDate(0, 0, 31)); !errors.Is(err, ErrExpired) {
+		t.Fatalf("expected ErrExpired after expire day, got %v", err)
 	}
 
 	// Pro 永久授权 + 维保截止到 2027-12-11
@@ -246,7 +257,7 @@ func TestActivateAndCheck(t *testing.T) {
 		Edition:    testEditionPro,
 		Model:      testModelStandard,
 		Modules:    testModPar | testModApr,
-		Duration:   DurationPermanent,
+		ExpireDay:  0,
 		MaintUntil: maintDay,
 		Quota:      100,
 	}
@@ -256,15 +267,15 @@ func TestActivateAndCheck(t *testing.T) {
 	}
 	permStore := &memStore{}
 	// 维保期内版本（2026-12-11 发布）：允许激活
-	if _, err := Activate(permCode, "M-PRO", "2026-12-11", pubKeys, permStore, baseTime); err != nil {
+	if _, err := Activate(permCode, "M-PRO", pubKeys, permStore, baseTime); err != nil {
 		t.Fatalf("Activate perm failed: %v", err)
 	}
 	// 即使 10 年后（2036 年），运行发布日在维保期内的旧版本仍然有效
-	if _, err := Check("M-PRO", "2026-12-11", pubKeys, permStore, baseTime.AddDate(10, 0, 0)); err != nil {
+	if _, err := Check("M-PRO", pubKeys, permStore, baseTime.AddDate(10, 0, 0)); err != nil {
 		t.Fatalf("Check perm after 10 years failed: %v", err)
 	}
 	// 如果升级到维保期后发布的新版本（2028-01-01），返回 ErrMaintExpired
-	if _, err := Check("M-PRO", "2028-01-01", pubKeys, permStore, baseTime.AddDate(2, 0, 0)); !errors.Is(err, ErrMaintExpired) {
+	if err := CheckUpgradeMaintenance(perm, "2028-01-01"); !errors.Is(err, ErrMaintExpired) {
 		t.Fatalf("expected ErrMaintExpired for newer release, got %v", err)
 	}
 }
@@ -293,13 +304,13 @@ func TestKeyMarshalRoundTrip(t *testing.T) {
 	}
 
 	p := &LicensePayload{
-		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     testProdAsset,
-		Edition:  testEditionPro,
-		Model:    testModelStandard,
-		Modules:  testModPar,
-		Duration: 365,
-		Quota:    5,
+		Ver:       MakeVer(FormatVersionV2, 1),
+		Prod:      testProdAsset,
+		Edition:   testEditionPro,
+		Model:     testModelStandard,
+		Modules:   testModPar,
+		ExpireDay: dayFor("2100-01-01"),
+		Quota:     5,
 	}
 	code, err := Issue(p, "M-RT", priv2)
 	if err != nil {
@@ -319,19 +330,19 @@ func TestNewSerialPayload(t *testing.T) {
 
 	// 1. 正常构造（永久 + 维保）+ 签发验签闭环
 	p, err := NewSerialPayload(SerialPayloadParams{
-		KID:          1,
-		Prod:         testProdAsset,
-		Edition:      testEditionPro,
-		Model:        testModelStandard,
-		Modules:      testModPar | testModApr,
-		DurationDays: 0,
-		MaintUntil:   "2027-12-11",
-		Quota:        2048,
+		KID:        1,
+		Prod:       testProdAsset,
+		Edition:    testEditionPro,
+		Model:      testModelStandard,
+		Modules:    testModPar | testModApr,
+		ExpireDay:  0,
+		MaintUntil: "2027-12-11",
+		Quota:      2048,
 	})
 	if err != nil {
 		t.Fatalf("NewSerialPayload failed: %v", err)
 	}
-	if p.Duration != DurationPermanent || p.Modules != (testModPar|testModApr) || p.KeyID() != 1 || p.Quota != 2048 {
+	if p.ExpireDay != 0 || p.Modules != (testModPar|testModApr) || p.KeyID() != 1 || p.Quota != 2048 {
 		t.Fatalf("unexpected payload: %+v", p)
 	}
 

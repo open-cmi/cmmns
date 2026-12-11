@@ -10,21 +10,23 @@ import (
 )
 
 const (
-	FormatVersionV2   uint8  = 2
-	PayloadLen               = 12
-	DurationPermanent uint16 = 0xFFFF
+	FormatVersionV2 uint8 = 2
+	PayloadLen            = 12
 )
 
 // LicensePayload 为固定 12 字节的大端序紧凑二进制负载（不含业务语义）。
 type LicensePayload struct {
-	Ver        uint8  // 高 4 位：格式版本（2），低 4 位：密钥编号 kid（0..15）
-	Prod       uint8  // 产品编号（业务层自定义）
-	Edition    uint8  // 版本编号（业务层自定义）
-	Model      uint8  // 型号编号（业务层自定义）
-	Modules    uint16 // 模块位掩码（业务层自定义）
-	Duration   uint16 // 自激活起有效天数，0xFFFF 表示永久
+	Ver     uint8  // 高 4 位：格式版本（2），低 4 位：密钥编号 kid（0..15）
+	Prod    uint8  // 产品编号（业务层自定义）
+	Edition uint8  // 版本编号（业务层自定义）
+	Model   uint8  // 型号编号（业务层自定义）
+	Modules uint16 // 模块位掩码（业务层自定义）
+	Quota   uint16 // 0 表示不限制，正数表示授权上限
+
+	// cmmns验证
+	ExpireDay  uint16 // 自 2020-01-01 起的绝对到期日，0 表示永久
 	MaintUntil uint16 // 维保截止日：自 2020-01-01 起的天数，0 表示无限制
-	Quota      uint16 // 0 表示不限制，正数表示授权上限
+
 }
 
 // MakeVer 将格式版本号与密钥编号打包为 1 字节。
@@ -50,7 +52,7 @@ func (p *LicensePayload) Marshal() []byte {
 	b[2] = p.Edition
 	b[3] = p.Model
 	binary.BigEndian.PutUint16(b[4:], p.Modules)
-	binary.BigEndian.PutUint16(b[6:], p.Duration)
+	binary.BigEndian.PutUint16(b[6:], p.ExpireDay)
 	binary.BigEndian.PutUint16(b[8:], p.MaintUntil)
 	binary.BigEndian.PutUint16(b[10:], p.Quota)
 	return b
@@ -67,7 +69,7 @@ func UnmarshalPayload(b []byte) (*LicensePayload, error) {
 		Edition:    b[2],
 		Model:      b[3],
 		Modules:    binary.BigEndian.Uint16(b[4:]),
-		Duration:   binary.BigEndian.Uint16(b[6:]),
+		ExpireDay:  binary.BigEndian.Uint16(b[6:]),
 		MaintUntil: binary.BigEndian.Uint16(b[8:]),
 		Quota:      binary.BigEndian.Uint16(b[10:]),
 	}, nil
@@ -76,8 +78,8 @@ func UnmarshalPayload(b []byte) (*LicensePayload, error) {
 // signMsg 构造签发端与验证端共用的签名原文："flyover-lic-v2|" || payload || sha256(mcode)。
 func signMsg(payload []byte, mcode string) []byte {
 	h := sha256.Sum256([]byte(mcode))
-	msg := make([]byte, 0, len("flyover-lic-v2|")+len(payload)+len(h))
-	msg = append(msg, "flyover-lic-v2|"...)
+	msg := make([]byte, 0, len("v2|")+len(payload)+len(h))
+	msg = append(msg, "v2|"...)
 	msg = append(msg, payload...)
 	msg = append(msg, h[:]...)
 	return msg
@@ -85,14 +87,14 @@ func signMsg(payload []byte, mcode string) []byte {
 
 // SerialPayloadParams 为构造 BLS 序列号 LicensePayload 的协议参数。
 type SerialPayloadParams struct {
-	KID          uint8  // 密钥编号（0..15）
-	Prod         uint8  // 产品编号（业务层定义）
-	Edition      uint8  // 版本编号（业务层定义）
-	Model        uint8  // 型号编号（业务层定义）
-	Modules      uint16 // 模块位掩码（业务层定义）
-	DurationDays uint16 // 0 表示永久（自动转为 DurationPermanent），>0 表示自激活起有效天数
-	MaintUntil   string // "YYYY-MM-DD"，空表示无维保限制
-	Quota        uint16 // 0 表示不限制
+	KID        uint8  // 密钥编号（0..15）
+	Prod       uint8  // 产品编号（业务层定义）
+	Edition    uint8  // 版本编号（业务层定义）
+	Model      uint8  // 型号编号（业务层定义）
+	Modules    uint16 // 模块位掩码（业务层定义）
+	ExpireDay  uint16 // 自 2020-01-01 起的绝对到期日，0 表示永久
+	MaintUntil string // "YYYY-MM-DD"，空表示无维保限制
+	Quota      uint16 // 0 表示不限制
 }
 
 // NewSerialPayload 校验协议参数并构造 12 字节序列号 LicensePayload。
@@ -104,18 +106,13 @@ func NewSerialPayload(p SerialPayloadParams) (*LicensePayload, error) {
 	if err != nil {
 		return nil, err
 	}
-	duration := p.DurationDays
-	if duration == 0 {
-		duration = DurationPermanent
-	}
-
 	return &LicensePayload{
 		Ver:        MakeVer(FormatVersionV2, p.KID),
 		Prod:       p.Prod,
 		Edition:    p.Edition,
 		Model:      p.Model,
 		Modules:    p.Modules,
-		Duration:   duration,
+		ExpireDay:  p.ExpireDay,
 		MaintUntil: maintDay,
 		Quota:      p.Quota,
 	}, nil

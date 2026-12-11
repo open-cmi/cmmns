@@ -119,16 +119,14 @@ func dayNumber(t time.Time) uint16 {
 	return uint16(d / (24 * time.Hour))
 }
 
-// Activate 首次激活：验签、检查维保期并写入激活记录（不含 Deadline 检查）。
-func Activate(code, localMCode, releaseDate string, pubKeys map[uint8]*bls.PublicKey[bls.KeyG2SigG1], store Store, now time.Time) (*LicensePayload, error) {
+// Activate 首次激活：验签、检查授权到期日并写入激活记录。
+func Activate(code, localMCode string, pubKeys map[uint8]*bls.PublicKey[bls.KeyG2SigG1], store Store, now time.Time) (*LicensePayload, error) {
 	p, err := VerifyCode(code, localMCode, pubKeys)
 	if err != nil {
 		return nil, err
 	}
-	if p.MaintUntil > 0 {
-		if err := codec.CheckMaintenance(releaseDate, codec.DayToDate(p.MaintUntil)); err != nil {
-			return nil, err
-		}
+	if p.ExpireDay > 0 && dayNumber(now) > p.ExpireDay {
+		return nil, ErrExpired
 	}
 	today := dayNumber(now)
 	if err := store.Save(&ActRecord{
@@ -141,8 +139,8 @@ func Activate(code, localMCode, releaseDate string, pubKeys map[uint8]*bls.Publi
 	return p, nil
 }
 
-// Check 启动或定时检查：每次重新验签、检查维保期、检测时钟回拨、检查 Duration 是否到期。
-func Check(localMCode, releaseDate string, pubKeys map[uint8]*bls.PublicKey[bls.KeyG2SigG1], store Store, now time.Time) (*LicensePayload, error) {
+// Check 启动或定时检查：每次重新验签、检查授权到期日和时钟回拨。
+func Check(localMCode string, pubKeys map[uint8]*bls.PublicKey[bls.KeyG2SigG1], store Store, now time.Time) (*LicensePayload, error) {
 	rec, err := store.Load()
 	if err != nil {
 		return nil, err
@@ -151,16 +149,11 @@ func Check(localMCode, releaseDate string, pubKeys map[uint8]*bls.PublicKey[bls.
 	if err != nil {
 		return nil, err
 	}
-	if p.MaintUntil > 0 {
-		if err := codec.CheckMaintenance(releaseDate, codec.DayToDate(p.MaintUntil)); err != nil {
-			return nil, err
-		}
-	}
 	today := dayNumber(now)
 	if today+1 < rec.LastSeenDay {
 		return nil, ErrClock
 	}
-	if p.Duration != DurationPermanent && today >= rec.ActivatedDay+p.Duration {
+	if p.ExpireDay > 0 && today > p.ExpireDay {
 		return nil, ErrExpired
 	}
 	if today > rec.LastSeenDay {
@@ -170,4 +163,13 @@ func Check(localMCode, releaseDate string, pubKeys map[uint8]*bls.PublicKey[bls.
 		}
 	}
 	return p, nil
+}
+
+// CheckUpgradeMaintenance checks whether the target release date is covered by
+// the maintenance period in a verified serial payload.
+func CheckUpgradeMaintenance(p *LicensePayload, targetReleaseDate string) error {
+	if p == nil {
+		return codec.ErrFormat
+	}
+	return codec.CheckMaintenance(targetReleaseDate, codec.DayToDate(p.MaintUntil))
 }

@@ -27,7 +27,6 @@ func GetLicensePath() string {
 
 type LicenseInfo struct {
 	ExpireTime int64    `json:"expire_time"`
-	Version    string   `json:"version"`
 	Edition    string   `json:"edition,omitempty"`
 	Model      string   `json:"model,omitempty"`
 	Prod       string   `json:"prod,omitempty"`
@@ -43,7 +42,7 @@ type LicenseInfo struct {
 func GetLicenseInfo() LicenseInfo {
 	mcode := getDeviceID()
 	mess := LicenseInfo{
-		Version: "none",
+		Edition: "trial",
 		MCode:   mcode,
 		Modules: []string{},
 	}
@@ -53,10 +52,9 @@ func GetLicenseInfo() LicenseInfo {
 	if err == nil {
 		mess.Mode = "file"
 		if pubKeys, err := getEd25519PubKeys(); err == nil {
-			if p, err := licfile.VerifyFileLicense(string(content), mcode, getReleaseDate(), nowFunc(), pubKeys); err == nil {
+			if p, err := licfile.VerifyFileLicense(string(content), mcode, nowFunc(), pubKeys); err == nil {
 				mess.Prod = p.Prod
 				mess.Edition = p.Edition
-				mess.Version = p.Edition
 				mess.Model = p.Model
 				mess.Customer = p.Customer
 				mess.Modules = p.Modules
@@ -74,16 +72,16 @@ func GetLicenseInfo() LicenseInfo {
 			store := newKVActStore(mcode)
 			if rec, err := store.Load(); err == nil {
 				if p, err := serialcodec.VerifyCode(rec.Code, mcode, blsPubs); err == nil {
-					mess.Prod = fmt.Sprintf("%d", p.Prod)
+
 					mess.Edition = fmt.Sprintf("%d", p.Edition)
-					mess.Version = mess.Edition
+					mess.Prod = fmt.Sprintf("%d", p.Prod)
 					mess.Model = fmt.Sprintf("%d", p.Model)
 					mess.MaintUntil = codec.DayToDate(p.MaintUntil)
 					mess.Quota = p.Quota
-					if p.Duration != serialcodec.DurationPermanent {
-						expDay := rec.ActivatedDay + p.Duration
-						expTime := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, int(expDay))
-						mess.ExpireTime = expTime.Unix()
+					if p.ExpireDay > 0 {
+						expDay := codec.DayToDate(p.ExpireDay)
+						expTime, _ := time.Parse("2006-01-02", expDay)
+						mess.ExpireTime = expTime.Add(24*time.Hour - time.Second).Unix()
 					}
 					formatSerialInfo(p, &mess)
 				}
@@ -119,7 +117,7 @@ func SetProductSerial(serial string, prod string) error {
 	}
 
 	store := newKVActStore(mcode)
-	if _, err := serialcodec.Activate(serial, mcode, getReleaseDate(), blsPubs, store, nowFunc()); err != nil {
+	if _, err := serialcodec.Activate(serial, mcode, blsPubs, store, nowFunc()); err != nil {
 		return err
 	}
 	// 若旧 .lic 文件存在则清理，避免文件模式遮盖新激活的序列号

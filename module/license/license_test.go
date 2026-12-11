@@ -93,11 +93,14 @@ func TestFileLicenseEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected LicenseInfo: %+v", info)
 	}
 
-	// 维保超期版本拒绝
+	// 日常授权检查不受维保截止日影响；升级检查按目标版本日期判断。
 	getReleaseDate = func() string { return "2028-01-01" }
 	CheckLicenseValid()
-	if LicenseCheckError() == nil {
-		t.Fatal("expected error when release date exceeds maint_until")
+	if LicenseCheckError() != nil {
+		t.Fatalf("routine license check should ignore maint_until: %v", LicenseCheckError())
+	}
+	if err := CheckLicenseUpgrade("2028-01-01"); !errors.Is(err, licfile.ErrMaintExpired) {
+		t.Fatalf("expected upgrade check to reject release after maint_until, got %v", err)
 	}
 
 	// 机器码不匹配拒绝
@@ -129,14 +132,18 @@ func TestSerialLicenseEndToEnd(t *testing.T) {
 		modApr        uint16 = 1 << 1
 	)
 
+	expireDay, err := codec.DateToDay(now.AddDate(0, 0, 30).UTC().Format("2006-01-02"))
+	if err != nil {
+		t.Fatalf("DateToDay failed: %v", err)
+	}
 	serial, err := serial.Issue(&serial.LicensePayload{
-		Ver:      serial.MakeVer(serial.FormatVersionV2, 1),
-		Prod:     prodAsset,
-		Edition:  editionTrial,
-		Model:    modelStandard,
-		Modules:  modPar | modApr,
-		Duration: 30,
-		Quota:    88,
+		Ver:       serial.MakeVer(serial.FormatVersionV2, 1),
+		Prod:      prodAsset,
+		Edition:   editionTrial,
+		Model:     modelStandard,
+		Modules:   modPar | modApr,
+		ExpireDay: expireDay,
+		Quota:     88,
 	}, "MCODE-SER-01", priv)
 	if err != nil {
 		t.Fatalf("Issue failed: %v", err)
@@ -205,7 +212,6 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 		}
 		if p.Edition == 2 {
 			info.Edition = "pro"
-			info.Version = "pro"
 		}
 	})
 
@@ -242,12 +248,12 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 		return map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: blsPub}, nil
 	}
 	badSerial, err := serial.Issue(&serial.LicensePayload{
-		Ver:      serial.MakeVer(serial.FormatVersionV2, 1),
-		Prod:     9,
-		Edition:  2,
-		Model:    1,
-		Duration: serial.DurationPermanent,
-		Quota:    1,
+		Ver:       serial.MakeVer(serial.FormatVersionV2, 1),
+		Prod:      9,
+		Edition:   2,
+		Model:     1,
+		ExpireDay: 0,
+		Quota:     1,
 	}, "MCODE-HOOK-01", blsPriv)
 	if err != nil {
 		t.Fatalf("Issue badSerial failed: %v", err)
@@ -257,12 +263,12 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 	}
 
 	goodSerial, err := serial.Issue(&serial.LicensePayload{
-		Ver:      serial.MakeVer(serial.FormatVersionV2, 1),
-		Prod:     1,
-		Edition:  2,
-		Model:    1,
-		Duration: serial.DurationPermanent,
-		Quota:    2,
+		Ver:       serial.MakeVer(serial.FormatVersionV2, 1),
+		Prod:      1,
+		Edition:   2,
+		Model:     1,
+		ExpireDay: 0,
+		Quota:     2,
 	}, "MCODE-HOOK-01", blsPriv)
 	if err != nil {
 		t.Fatalf("Issue goodSerial failed: %v", err)
@@ -344,12 +350,12 @@ func TestRegisterPublicKeysFSAndUnconfigured(t *testing.T) {
 	}
 
 	serial, err := serial.Issue(&serial.LicensePayload{
-		Ver:      serial.MakeVer(serial.FormatVersionV2, 1),
-		Prod:     1,
-		Edition:  2,
-		Model:    1,
-		Duration: serial.DurationPermanent,
-		Quota:    1,
+		Ver:       serial.MakeVer(serial.FormatVersionV2, 1),
+		Prod:      1,
+		Edition:   2,
+		Model:     1,
+		ExpireDay: 0,
+		Quota:     1,
 	}, "MCODE-REG-01", blsPriv)
 	if err != nil {
 		t.Fatalf("Issue serial failed: %v", err)

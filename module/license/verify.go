@@ -30,7 +30,7 @@ func VerifyLicenseContent(content string) error {
 		return err
 	}
 	mcode := getDeviceID()
-	p, err := licfile.VerifyFileLicense(content, mcode, getReleaseDate(), nowFunc(), pubKeys)
+	p, err := licfile.VerifyFileLicense(content, mcode, nowFunc(), pubKeys)
 	if err != nil {
 		return err
 	}
@@ -39,6 +39,48 @@ func VerifyLicenseContent(content string) error {
 		File:  p,
 		MCode: mcode,
 	})
+}
+
+// CheckLicenseUpgrade validates the active license for an upgrade to the
+// supplied release date. Routine startup and periodic checks intentionally do
+// not enforce MaintUntil; this check is for the upgrade workflow only.
+func CheckLicenseUpgrade(targetReleaseDate string) error {
+	licFile := GetLicensePath()
+	content, err := os.ReadFile(licFile)
+	if err == nil {
+		pubKeys, err := getEd25519PubKeys()
+		if err != nil {
+			return err
+		}
+		mcode := getDeviceID()
+		p, err := licfile.VerifyFileLicense(string(content), mcode, nowFunc(), pubKeys)
+		if err != nil {
+			return err
+		}
+		if err := runValidators(&VerifiedLicense{Mode: "file", File: p, MCode: mcode}); err != nil {
+			return err
+		}
+		return licfile.CheckUpgradeMaintenance(p, targetReleaseDate)
+	}
+	if !os.IsNotExist(err) {
+		return fmt.Errorf("open license file failed: %w", err)
+	}
+	if !hasSerialRecord() {
+		return fmt.Errorf("license not found: neither license file nor serial record exists")
+	}
+	blsPubs, err := getBLSPubKeys()
+	if err != nil {
+		return err
+	}
+	mcode := getDeviceID()
+	p, err := serial.Check(mcode, blsPubs, newKVActStore(mcode), nowFunc())
+	if err != nil {
+		return err
+	}
+	if err := runValidators(&VerifiedLicense{Mode: "serial", Serial: p, MCode: mcode}); err != nil {
+		return err
+	}
+	return serial.CheckUpgradeMaintenance(p, targetReleaseDate)
 }
 
 var (
@@ -95,7 +137,7 @@ func CheckLicenseValid() {
 	}
 	mcode := getDeviceID()
 	store := newKVActStore(mcode)
-	p, err := serial.Check(mcode, getReleaseDate(), blsPubs, store, nowFunc())
+	p, err := serial.Check(mcode, blsPubs, store, nowFunc())
 	if err != nil {
 		setLicenseVerifyError(err)
 		logger.Errorf("serial license check failed: %s\n", err.Error())

@@ -42,7 +42,7 @@ func TestIssueAndVerifyFileLicense(t *testing.T) {
 	t.Logf("生成的 Ed25519 License 文件内容:\n%s", licText)
 
 	// 维保期内版本（2026-12-11），即使当前时间是 10 年后也允许运行
-	got, err := VerifyFileLicense(licText, "MCODE-FILE-01", "2026-12-11", now.AddDate(10, 0, 0), pubKeys)
+	got, err := VerifyFileLicense(licText, "MCODE-FILE-01", now.AddDate(10, 0, 0), pubKeys)
 	if err != nil {
 		t.Fatalf("VerifyFileLicense failed: %v", err)
 	}
@@ -51,12 +51,12 @@ func TestIssueAndVerifyFileLicense(t *testing.T) {
 	}
 
 	// 维保期外新版本（2028-01-01），拒绝升级
-	if _, err := VerifyFileLicense(licText, "MCODE-FILE-01", "2028-01-01", now.AddDate(2, 0, 0), pubKeys); !errors.Is(err, ErrMaintExpired) {
-		t.Fatalf("expected ErrMaintExpired, got %v", err)
+	if err := CheckUpgradeMaintenance(got, "2028-01-01"); !errors.Is(err, ErrMaintExpired) {
+		t.Fatalf("expected ErrMaintExpired during upgrade check, got %v", err)
 	}
 
 	// 机器码不匹配
-	if _, err := VerifyFileLicense(licText, "MCODE-OTHER", "2026-12-11", now, pubKeys); !errors.Is(err, ErrSign) {
+	if _, err := VerifyFileLicense(licText, "MCODE-OTHER", now, pubKeys); !errors.Is(err, ErrSign) {
 		t.Fatalf("expected ErrSign for mcode mismatch, got %v", err)
 	}
 
@@ -75,7 +75,7 @@ func TestIssueAndVerifyFileLicense(t *testing.T) {
 	if err != nil {
 		t.Fatalf("IssueFileLicense trial failed: %v", err)
 	}
-	if _, err := VerifyFileLicense(trialText, "MCODE-TRIAL", "2026-12-11", now.AddDate(0, 2, 0), pubKeys); !errors.Is(err, ErrExpired) {
+	if _, err := VerifyFileLicense(trialText, "MCODE-TRIAL", now.AddDate(0, 2, 0), pubKeys); !errors.Is(err, ErrExpired) {
 		t.Fatalf("expected ErrExpired for trial, got %v", err)
 	}
 }
@@ -103,12 +103,12 @@ func TestFileLicenseTamperAndUnknownKid(t *testing.T) {
 
 	// 篡改 kid
 	tamperedKid := strings.Replace(licText, "v2.1.", "v2.2.", 1)
-	if _, err := VerifyFileLicense(tamperedKid, "", "2026-12-11", now, map[uint8]ed25519.PublicKey{1: pub, 2: pub}); !errors.Is(err, ErrSign) {
+	if _, err := VerifyFileLicense(tamperedKid, "", now, map[uint8]ed25519.PublicKey{1: pub, 2: pub}); !errors.Is(err, ErrSign) {
 		t.Fatalf("expected ErrSign for tampered kid, got %v", err)
 	}
 
 	// 未知 kid
-	if _, err := VerifyFileLicense(licText, "", "2026-12-11", now, map[uint8]ed25519.PublicKey{2: pub}); !errors.Is(err, ErrSign) {
+	if _, err := VerifyFileLicense(licText, "", now, map[uint8]ed25519.PublicKey{2: pub}); !errors.Is(err, ErrSign) {
 		t.Fatalf("expected ErrSign for unknown kid, got %v", err)
 	}
 
@@ -117,7 +117,7 @@ func TestFileLicenseTamperAndUnknownKid(t *testing.T) {
 	parts := strings.Split(lines[1], ".")
 	parts[2] = "A" + parts[2][1:]
 	tamperedPayload := strings.Join(parts, ".")
-	if _, err := VerifyFileLicense(tamperedPayload, "", "2026-12-11", now, pubKeys); !errors.Is(err, ErrSign) {
+	if _, err := VerifyFileLicense(tamperedPayload, "", now, pubKeys); !errors.Is(err, ErrSign) {
 		t.Fatalf("expected ErrSign for tampered payload, got %v", err)
 	}
 }

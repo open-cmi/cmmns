@@ -24,7 +24,11 @@ func DateToDay(dateStr string) (uint16, error) {
 	if t.Before(epoch) {
 		return 0, fmt.Errorf("date %s is before epoch 2020-01-01", dateStr)
 	}
-	return uint16(t.Sub(epoch) / (24 * time.Hour)), nil
+	days := t.Sub(epoch) / (24 * time.Hour)
+	if days > 65535 {
+		return 0, fmt.Errorf("date %s is outside the uint16 day range", dateStr)
+	}
+	return uint16(days), nil
 }
 
 // DayToDate 将自 2020-01-01 起的天数转换为 YYYY-MM-DD（0 返回空字符串）。
