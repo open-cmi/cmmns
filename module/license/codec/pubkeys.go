@@ -2,29 +2,14 @@ package codec
 
 import (
 	"crypto/ed25519"
-	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/cloudflare/circl/sign/bls"
-)
-
-//go:embed pubkeys
-var pubKeysFS embed.FS
-
-var (
-	ed25519PubOnce sync.Once
-	ed25519PubMap  map[uint8]ed25519.PublicKey
-	ed25519PubErr  error
-
-	blsPubOnce sync.Once
-	blsPubMap  map[uint8]*bls.PublicKey[bls.KeyG2SigG1]
-	blsPubErr  error
 )
 
 // loadPEMMapFromFS 从 fsys 的指定目录读取所有 <kid>.pem 文件，返回 kid -> PEM 内容映射表。
@@ -91,28 +76,20 @@ func ParseBLSPublicKeyMap(pems map[uint8]string) (map[uint8]*bls.PublicKey[bls.K
 	return out, nil
 }
 
-// Ed25519PublicKeys 返回内置的 Ed25519 公钥映射表（带缓存）。
-func Ed25519PublicKeys() (map[uint8]ed25519.PublicKey, error) {
-	ed25519PubOnce.Do(func() {
-		pems, err := loadPEMMapFromFS(pubKeysFS, "pubkeys/ed25519")
-		if err != nil {
-			ed25519PubErr = err
-			return
-		}
-		ed25519PubMap, ed25519PubErr = ParseEd25519PublicKeyMap(pems)
-	})
-	return ed25519PubMap, ed25519PubErr
+// LoadEd25519PublicKeysFromFS 从产品侧提供的 fs.FS 指定目录加载 <kid>.pem 为 Ed25519 公钥映射表。
+func LoadEd25519PublicKeysFromFS(fsys fs.FS, dir string) (map[uint8]ed25519.PublicKey, error) {
+	pems, err := loadPEMMapFromFS(fsys, dir)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEd25519PublicKeyMap(pems)
 }
 
-// BLSPublicKeys 返回内置的 BLS12-381 公钥映射表（带缓存）。
-func BLSPublicKeys() (map[uint8]*bls.PublicKey[bls.KeyG2SigG1], error) {
-	blsPubOnce.Do(func() {
-		pems, err := loadPEMMapFromFS(pubKeysFS, "pubkeys/bls")
-		if err != nil {
-			blsPubErr = err
-			return
-		}
-		blsPubMap, blsPubErr = ParseBLSPublicKeyMap(pems)
-	})
-	return blsPubMap, blsPubErr
+// LoadBLSPublicKeysFromFS 从产品侧提供的 fs.FS 指定目录加载 <kid>.pem 为 BLS12-381 公钥映射表。
+func LoadBLSPublicKeysFromFS(fsys fs.FS, dir string) (map[uint8]*bls.PublicKey[bls.KeyG2SigG1], error) {
+	pems, err := loadPEMMapFromFS(fsys, dir)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBLSPublicKeyMap(pems)
 }

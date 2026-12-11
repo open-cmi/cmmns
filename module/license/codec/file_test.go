@@ -20,17 +20,16 @@ func TestIssueAndVerifyFileLicense(t *testing.T) {
 
 	// 1. Pro 永久使用 + 维保截止到 2027-12-11
 	pro := &FileLicensePayload{
-		LicenseID:   "lic-20261211-0001",
-		Prod:        "asset",
-		SoftVersion: "2.1.x",
-		Edition:     "pro",
-		Model:       "standard",
-		Customer:    "Example Corp",
-		Modules:     []string{"par", "apr"},
-		MCode:       "MCODE-FILE-01",
-		IssuedAt:    now.Unix(),
-		ExpireAt:    0, // 永久使用
-		MaintUntil:  "2027-12-11",
+		LicenseID:  "lic-20261211-0001",
+		Prod:       "asset",
+		Edition:    "pro",
+		Model:      "standard",
+		Customer:   "Example Corp",
+		Modules:    []string{"par", "apr"},
+		MCode:      "MCODE-FILE-01",
+		IssuedAt:   now.Unix(),
+		ExpireAt:   0, // 永久使用
+		MaintUntil: "2027-12-11",
 	}
 
 	licText, err := IssueFileLicense(1, pro, priv)
@@ -167,13 +166,6 @@ func TestKeyFilesRoundTrip(t *testing.T) {
 }
 
 func TestParsePublicKeyMaps(t *testing.T) {
-	if m, err := Ed25519PublicKeys(); err != nil || m == nil {
-		t.Fatalf("Ed25519PublicKeys failed: %v", err)
-	}
-	if m, err := BLSPublicKeys(); err != nil || m == nil {
-		t.Fatalf("BLSPublicKeys failed: %v", err)
-	}
-
 	edPub, _, err := GenerateEd25519Key()
 	if err != nil {
 		t.Fatalf("GenerateEd25519Key failed: %v", err)

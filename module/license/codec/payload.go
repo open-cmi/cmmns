@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
+	"fmt"
 )
 
 const (
@@ -12,28 +13,13 @@ const (
 	DurationPermanent uint16 = 0xFFFF
 )
 
-// 产品、版本、型号、模块枚举示例
-const (
-	ProdAsset uint8 = 1
-	ProdXsnos uint8 = 2
-
-	EditionTrial uint8 = 1
-	EditionPro   uint8 = 2
-
-	ModelStandard uint8 = 1
-	ModelMini     uint8 = 2
-
-	ModPar uint16 = 1 << 0
-	ModApr uint16 = 1 << 1
-)
-
-// LicensePayload 为固定 12 字节的大端序紧凑二进制负载（不含 Deadline）。
+// LicensePayload 为固定 12 字节的大端序紧凑二进制负载（不含业务语义）。
 type LicensePayload struct {
 	Ver        uint8  // 高 4 位：格式版本（2），低 4 位：密钥编号 kid（0..15）
-	Prod       uint8  // 产品枚举
-	Edition    uint8  // 版本枚举
-	Model      uint8  // 型号枚举
-	Modules    uint16 // 模块位掩码
+	Prod       uint8  // 产品编号（业务层自定义）
+	Edition    uint8  // 版本编号（业务层自定义）
+	Model      uint8  // 型号编号（业务层自定义）
+	Modules    uint16 // 模块位掩码（业务层自定义）
 	Duration   uint16 // 自激活起有效天数，0xFFFF 表示永久
 	MaintUntil uint16 // 维保截止日：自 2020-01-01 起的天数，0 表示无限制
 	Serial     uint16 // license 流水号
@@ -93,4 +79,42 @@ func signMsg(payload []byte, mcode string) []byte {
 	msg = append(msg, payload...)
 	msg = append(msg, h[:]...)
 	return msg
+}
+
+// SerialPayloadParams 为构造 BLS 序列号 LicensePayload 的协议参数。
+type SerialPayloadParams struct {
+	KID          uint8  // 密钥编号（0..15）
+	Prod         uint8  // 产品编号（业务层定义）
+	Edition      uint8  // 版本编号（业务层定义）
+	Model        uint8  // 型号编号（业务层定义）
+	Modules      uint16 // 模块位掩码（业务层定义）
+	DurationDays uint16 // 0 表示永久（自动转为 DurationPermanent），>0 表示自激活起有效天数
+	MaintUntil   string // "YYYY-MM-DD"，空表示无维保限制
+	Serial       uint16 // 流水号
+}
+
+// NewSerialPayload 校验协议参数并构造 12 字节序列号 LicensePayload。
+func NewSerialPayload(p SerialPayloadParams) (*LicensePayload, error) {
+	if p.KID > 15 {
+		return nil, fmt.Errorf("invalid kid %d: must be 0..15", p.KID)
+	}
+	maintDay, err := DateToDay(p.MaintUntil)
+	if err != nil {
+		return nil, err
+	}
+	duration := p.DurationDays
+	if duration == 0 {
+		duration = DurationPermanent
+	}
+
+	return &LicensePayload{
+		Ver:        MakeVer(FormatVersionV2, p.KID),
+		Prod:       p.Prod,
+		Edition:    p.Edition,
+		Model:      p.Model,
+		Modules:    p.Modules,
+		Duration:   duration,
+		MaintUntil: maintDay,
+		Serial:     p.Serial,
+	}, nil
 }

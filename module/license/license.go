@@ -37,50 +37,6 @@ type LicenseInfo struct {
 	IsValid    bool     `json:"is_valid"`
 }
 
-func prodName(prod uint8) string {
-	switch prod {
-	case codec.ProdAsset:
-		return "asset"
-	case codec.ProdXsnos:
-		return "xsnos"
-	default:
-		return fmt.Sprintf("prod-%d", prod)
-	}
-}
-
-func editionName(edition uint8) string {
-	switch edition {
-	case codec.EditionTrial:
-		return "trial"
-	case codec.EditionPro:
-		return "pro"
-	default:
-		return "none"
-	}
-}
-
-func modelName(model uint8) string {
-	switch model {
-	case codec.ModelStandard:
-		return "standard"
-	case codec.ModelMini:
-		return "mini"
-	default:
-		return fmt.Sprintf("model-%d", model)
-	}
-}
-
-func modulesFromMask(mask uint16) []string {
-	mods := []string{}
-	if mask&codec.ModPar != 0 {
-		mods = append(mods, "par")
-	}
-	if mask&codec.ModApr != 0 {
-		mods = append(mods, "apr")
-	}
-	return mods
-}
-
 func GetLicenseInfo() LicenseInfo {
 	mcode := getDeviceID()
 	mess := LicenseInfo{
@@ -114,17 +70,17 @@ func GetLicenseInfo() LicenseInfo {
 			store := newKVActStore(mcode)
 			if rec, err := store.Load(); err == nil {
 				if p, err := codec.VerifyCode(rec.Code, mcode, blsPubs); err == nil {
-					mess.Prod = prodName(p.Prod)
-					mess.Edition = editionName(p.Edition)
+					mess.Prod = fmt.Sprintf("%d", p.Prod)
+					mess.Edition = fmt.Sprintf("%d", p.Edition)
 					mess.Version = mess.Edition
-					mess.Model = modelName(p.Model)
-					mess.Modules = modulesFromMask(p.Modules)
+					mess.Model = fmt.Sprintf("%d", p.Model)
 					mess.MaintUntil = codec.DayToDate(p.MaintUntil)
 					if p.Duration != codec.DurationPermanent {
 						expDay := rec.ActivatedDay + p.Duration
 						expTime := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, int(expDay))
 						mess.ExpireTime = expTime.Unix()
 					}
+					formatSerialInfo(p, &mess)
 				}
 			}
 		}
@@ -149,7 +105,11 @@ func SetProductSerial(serial string, prod string) error {
 	if err != nil {
 		return err
 	}
-	if err := checkModelHardware(modelName(p.Model)); err != nil {
+	if err := runValidators(&VerifiedLicense{
+		Mode:   "serial",
+		Serial: p,
+		MCode:  mcode,
+	}); err != nil {
 		return err
 	}
 

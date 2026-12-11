@@ -2,9 +2,11 @@ package license
 
 import (
 	"crypto/ed25519"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/cloudflare/circl/sign/bls"
@@ -116,12 +118,21 @@ func TestSerialLicenseEndToEnd(t *testing.T) {
 		return map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: pub}, nil
 	}
 
+	// 业务层自定义枚举示例
+	const (
+		prodAsset     uint8  = 1
+		editionTrial  uint8  = 1
+		modelStandard uint8  = 1
+		modPar        uint16 = 1 << 0
+		modApr        uint16 = 1 << 1
+	)
+
 	serial, err := codec.Issue(&codec.LicensePayload{
 		Ver:      codec.MakeVer(codec.FormatVersionV2, 1),
-		Prod:     codec.ProdAsset,
-		Edition:  codec.EditionTrial,
-		Model:    codec.ModelStandard,
-		Modules:  codec.ModPar | codec.ModApr,
+		Prod:     prodAsset,
+		Edition:  editionTrial,
+		Model:    modelStandard,
+		Modules:  modPar | modApr,
 		Duration: 30,
 		Serial:   88,
 	}, "MCODE-SER-01", priv)
@@ -140,7 +151,7 @@ func TestSerialLicenseEndToEnd(t *testing.T) {
 	}
 
 	info := GetLicenseInfo()
-	if !info.IsValid || info.Mode != "serial" || info.Edition != "trial" {
+	if !info.IsValid || info.Mode != "serial" || info.Edition != "1" {
 		t.Fatalf("unexpected LicenseInfo: %+v", info)
 	}
 
@@ -157,5 +168,191 @@ func TestSerialLicenseEndToEnd(t *testing.T) {
 	CheckLicenseValid()
 	if LicenseCheckError() == nil {
 		t.Fatal("expected error when activation record is tampered")
+	}
+}
+
+func TestBusinessValidatorAndFormatter(t *testing.T) {
+	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	setupTestEnv(t, "MCODE-HOOK-01", "2026-12-11", now)
+
+	hookMu.Lock()
+	origValidators := validators
+	origFormatter := serialFormatter
+	validators = nil
+	serialFormatter = nil
+	hookMu.Unlock()
+	t.Cleanup(func() {
+		hookMu.Lock()
+		validators = origValidators
+		serialFormatter = origFormatter
+		hookMu.Unlock()
+	})
+
+	RegisterValidator(func(lic *VerifiedLicense) error {
+		if lic.Mode == "file" && lic.File.Prod != "asset" {
+			return os.ErrPermission
+		}
+		if lic.Mode == "serial" && lic.Serial.Prod != 1 {
+			return os.ErrPermission
+		}
+		return nil
+	})
+	RegisterSerialFormatter(func(p *codec.LicensePayload, info *LicenseInfo) {
+		if p.Prod == 1 {
+			info.Prod = "asset"
+		}
+		if p.Edition == 2 {
+			info.Edition = "pro"
+			info.Version = "pro"
+		}
+	})
+
+	// 1. 文件模式被业务回调拦截
+	pub, priv, err := codec.GenerateEd25519Key()
+	if err != nil {
+		t.Fatalf("GenerateEd25519Key failed: %v", err)
+	}
+	getEd25519PubKeys = func() (map[uint8]ed25519.PublicKey, error) {
+		return map[uint8]ed25519.PublicKey{1: pub}, nil
+	}
+	badFile, err := codec.IssueFileLicense(1, &codec.FileLicensePayload{
+		LicenseID: "lic-bad-prod",
+		Prod:      "other-prod",
+		Edition:   "pro",
+		Model:     "standard",
+		Modules:   []string{"par"},
+		MCode:     "MCODE-HOOK-01",
+		IssuedAt:  now.Unix(),
+	}, priv)
+	if err != nil {
+		t.Fatalf("IssueFileLicense failed: %v", err)
+	}
+	if err := VerifyLicenseContent(badFile); err == nil {
+		t.Fatal("expected business validator to reject mismatched product")
+	}
+
+	// 2. 序列号模式被业务回调拦截 + 正常通过后由 formatter 翻译展示字段
+	blsPriv, blsPub, err := codec.GenerateKey()
+	if err != nil {
+		t.Fatalf("GenerateKey failed: %v", err)
+	}
+	getBLSPubKeys = func() (map[uint8]*bls.PublicKey[bls.KeyG2SigG1], error) {
+		return map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: blsPub}, nil
+	}
+	badSerial, err := codec.Issue(&codec.LicensePayload{
+		Ver:      codec.MakeVer(codec.FormatVersionV2, 1),
+		Prod:     9,
+		Edition:  2,
+		Model:    1,
+		Duration: codec.DurationPermanent,
+		Serial:   1,
+	}, "MCODE-HOOK-01", blsPriv)
+	if err != nil {
+		t.Fatalf("Issue badSerial failed: %v", err)
+	}
+	if err := SetProductSerial(badSerial, "asset"); err == nil {
+		t.Fatal("expected business validator to reject serial with prod=9")
+	}
+
+	goodSerial, err := codec.Issue(&codec.LicensePayload{
+		Ver:      codec.MakeVer(codec.FormatVersionV2, 1),
+		Prod:     1,
+		Edition:  2,
+		Model:    1,
+		Duration: codec.DurationPermanent,
+		Serial:   2,
+	}, "MCODE-HOOK-01", blsPriv)
+	if err != nil {
+		t.Fatalf("Issue goodSerial failed: %v", err)
+	}
+	if err := SetProductSerial(goodSerial, "asset"); err != nil {
+		t.Fatalf("SetProductSerial failed: %v", err)
+	}
+	info := GetLicenseInfo()
+	if !info.IsValid || info.Prod != "asset" || info.Edition != "pro" {
+		t.Fatalf("expected formatted LicenseInfo, got %+v", info)
+	}
+}
+
+func TestRegisterPublicKeysFSAndUnconfigured(t *testing.T) {
+	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	setupTestEnv(t, "MCODE-REG-01", "2026-12-11", now)
+
+	hookMu.Lock()
+	origEd := ed25519PubKeys
+	origBLS := blsPubKeys
+	ed25519PubKeys = nil
+	blsPubKeys = nil
+	hookMu.Unlock()
+	t.Cleanup(func() {
+		hookMu.Lock()
+		ed25519PubKeys = origEd
+		blsPubKeys = origBLS
+		hookMu.Unlock()
+	})
+
+	// 1. 未配置公钥时明确返回 ErrPublicKeysNotConfigured
+	if err := VerifyLicenseContent("dummy"); !errors.Is(err, ErrPublicKeysNotConfigured) {
+		t.Fatalf("expected ErrPublicKeysNotConfigured, got %v", err)
+	}
+	if err := SetProductSerial("dummy", "asset"); !errors.Is(err, ErrPublicKeysNotConfigured) {
+		t.Fatalf("expected ErrPublicKeysNotConfigured, got %v", err)
+	}
+
+	// 2. 通过产品侧 fs.FS 注册后，文件与序列号均可正常验签
+	edPub, edPriv, err := codec.GenerateEd25519Key()
+	if err != nil {
+		t.Fatalf("GenerateEd25519Key failed: %v", err)
+	}
+	edPEM, err := codec.MarshalEd25519PublicKeyPEM(edPub)
+	if err != nil {
+		t.Fatalf("MarshalEd25519PublicKeyPEM failed: %v", err)
+	}
+	blsPriv, blsPub, err := codec.GenerateKey()
+	if err != nil {
+		t.Fatalf("GenerateKey failed: %v", err)
+	}
+	blsPEM, err := codec.MarshalBLSPublicKeyPEM(blsPub)
+	if err != nil {
+		t.Fatalf("MarshalBLSPublicKeyPEM failed: %v", err)
+	}
+
+	productFS := fstest.MapFS{
+		"pubkeys/ed25519/1.pem": &fstest.MapFile{Data: edPEM},
+		"pubkeys/bls/1.pem":     &fstest.MapFile{Data: blsPEM},
+	}
+	if err := RegisterPublicKeysFS(productFS, "pubkeys/ed25519", "pubkeys/bls"); err != nil {
+		t.Fatalf("RegisterPublicKeysFS failed: %v", err)
+	}
+
+	licText, err := codec.IssueFileLicense(1, &codec.FileLicensePayload{
+		LicenseID: "lic-reg-1",
+		Prod:      "asset",
+		Edition:   "pro",
+		Model:     "standard",
+		Modules:   []string{"par"},
+		MCode:     "MCODE-REG-01",
+		IssuedAt:  now.Unix(),
+	}, edPriv)
+	if err != nil {
+		t.Fatalf("IssueFileLicense failed: %v", err)
+	}
+	if err := VerifyLicenseContent(licText); err != nil {
+		t.Fatalf("VerifyLicenseContent after RegisterPublicKeysFS failed: %v", err)
+	}
+
+	serial, err := codec.Issue(&codec.LicensePayload{
+		Ver:      codec.MakeVer(codec.FormatVersionV2, 1),
+		Prod:     1,
+		Edition:  2,
+		Model:    1,
+		Duration: codec.DurationPermanent,
+		Serial:   1,
+	}, "MCODE-REG-01", blsPriv)
+	if err != nil {
+		t.Fatalf("Issue serial failed: %v", err)
+	}
+	if err := SetProductSerial(serial, "asset"); err != nil {
+		t.Fatalf("SetProductSerial after RegisterPublicKeysFS failed: %v", err)
 	}
 }

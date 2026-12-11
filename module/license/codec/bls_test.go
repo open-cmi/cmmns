@@ -9,6 +9,17 @@ import (
 	"github.com/cloudflare/circl/sign/bls"
 )
 
+const (
+	testProdAsset     uint8  = 1
+	testProdXsnos     uint8  = 2
+	testEditionTrial  uint8  = 1
+	testEditionPro    uint8  = 2
+	testModelStandard uint8  = 1
+	testModelMini     uint8  = 2
+	testModPar        uint16 = 1 << 0
+	testModApr        uint16 = 1 << 1
+)
+
 type memStore struct {
 	rec *ActRecord
 }
@@ -41,10 +52,10 @@ func TestIssueAndVerify(t *testing.T) {
 	// 1. Trial（30 天，绑定机器码）
 	trialPayload := &LicensePayload{
 		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     ProdAsset,
-		Edition:  EditionTrial,
-		Model:    ModelStandard,
-		Modules:  ModPar | ModApr,
+		Prod:     testProdAsset,
+		Edition:  testEditionTrial,
+		Model:    testModelStandard,
+		Modules:  testModPar | testModApr,
 		Duration: 30,
 		Serial:   1001,
 	}
@@ -78,10 +89,10 @@ func TestIssueAndVerify(t *testing.T) {
 	}
 	proPayload := &LicensePayload{
 		Ver:        MakeVer(FormatVersionV2, 1),
-		Prod:       ProdXsnos,
-		Edition:    EditionPro,
-		Model:      ModelMini,
-		Modules:    ModPar | ModApr,
+		Prod:       testProdXsnos,
+		Edition:    testEditionPro,
+		Model:      testModelMini,
+		Modules:    testModPar | testModApr,
 		Duration:   DurationPermanent,
 		MaintUntil: maintDay,
 		Serial:     1002,
@@ -109,10 +120,10 @@ func TestCrockfordTolerance(t *testing.T) {
 
 	p := &LicensePayload{
 		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     ProdAsset,
-		Edition:  EditionPro,
-		Model:    ModelStandard,
-		Modules:  ModPar,
+		Prod:     testProdAsset,
+		Edition:  testEditionPro,
+		Model:    testModelStandard,
+		Modules:  testModPar,
 		Duration: 365,
 		Serial:   42,
 	}
@@ -140,10 +151,10 @@ func TestVerifyFailures(t *testing.T) {
 
 	p := &LicensePayload{
 		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     ProdAsset,
-		Edition:  EditionPro,
-		Model:    ModelStandard,
-		Modules:  ModPar,
+		Prod:     testProdAsset,
+		Edition:  testEditionPro,
+		Model:    testModelStandard,
+		Modules:  testModPar,
 		Duration: 30,
 		Serial:   7,
 	}
@@ -191,10 +202,10 @@ func TestActivateAndCheck(t *testing.T) {
 	// 30 天试用
 	p := &LicensePayload{
 		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     ProdAsset,
-		Edition:  EditionTrial,
-		Model:    ModelStandard,
-		Modules:  ModPar,
+		Prod:     testProdAsset,
+		Edition:  testEditionTrial,
+		Model:    testModelStandard,
+		Modules:  testModPar,
 		Duration: 30,
 		Serial:   99,
 	}
@@ -230,10 +241,10 @@ func TestActivateAndCheck(t *testing.T) {
 	}
 	perm := &LicensePayload{
 		Ver:        MakeVer(FormatVersionV2, 1),
-		Prod:       ProdAsset,
-		Edition:    EditionPro,
-		Model:      ModelStandard,
-		Modules:    ModPar | ModApr,
+		Prod:       testProdAsset,
+		Edition:    testEditionPro,
+		Model:      testModelStandard,
+		Modules:    testModPar | testModApr,
 		Duration:   DurationPermanent,
 		MaintUntil: maintDay,
 		Serial:     100,
@@ -282,10 +293,10 @@ func TestKeyMarshalRoundTrip(t *testing.T) {
 
 	p := &LicensePayload{
 		Ver:      MakeVer(FormatVersionV2, 1),
-		Prod:     ProdAsset,
-		Edition:  EditionPro,
-		Model:    ModelStandard,
-		Modules:  ModPar,
+		Prod:     testProdAsset,
+		Edition:  testEditionPro,
+		Model:    testModelStandard,
+		Modules:  testModPar,
 		Duration: 365,
 		Serial:   5,
 	}
@@ -295,5 +306,54 @@ func TestKeyMarshalRoundTrip(t *testing.T) {
 	}
 	if _, err := VerifyCode(code, "M-RT", map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: pub2}); err != nil {
 		t.Fatalf("VerifyCode with unmarshaled key failed: %v", err)
+	}
+}
+
+func TestNewSerialPayload(t *testing.T) {
+	priv, pub, err := GenerateKey()
+	if err != nil {
+		t.Fatalf("GenerateKey failed: %v", err)
+	}
+	pubKeys := map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: pub}
+
+	// 1. 正常构造（永久 + 维保）+ 签发验签闭环
+	p, err := NewSerialPayload(SerialPayloadParams{
+		KID:          1,
+		Prod:         testProdAsset,
+		Edition:      testEditionPro,
+		Model:        testModelStandard,
+		Modules:      testModPar | testModApr,
+		DurationDays: 0,
+		MaintUntil:   "2027-12-11",
+		Serial:       2026,
+	})
+	if err != nil {
+		t.Fatalf("NewSerialPayload failed: %v", err)
+	}
+	if p.Duration != DurationPermanent || p.Modules != (testModPar|testModApr) || p.KeyID() != 1 {
+		t.Fatalf("unexpected payload: %+v", p)
+	}
+
+	code, err := Issue(p, "MCODE-NEW", priv)
+	if err != nil {
+		t.Fatalf("Issue failed: %v", err)
+	}
+	got, err := VerifyCode(code, "MCODE-NEW", pubKeys)
+	if err != nil {
+		t.Fatalf("VerifyCode failed: %v", err)
+	}
+	if got.Prod != testProdAsset || got.Edition != testEditionPro || got.Model != testModelStandard {
+		t.Fatalf("unexpected decoded payload: %+v", got)
+	}
+
+	// 2. 协议层参数校验
+	invalidCases := []SerialPayloadParams{
+		{KID: 16, Prod: 1, Edition: 2, Model: 1},
+		{KID: 1, Prod: 1, Edition: 2, Model: 1, MaintUntil: "2027/12/11"},
+	}
+	for i, tc := range invalidCases {
+		if _, err := NewSerialPayload(tc); err == nil {
+			t.Fatalf("case %d: expected error for invalid params %+v", i, tc)
+		}
 	}
 }
