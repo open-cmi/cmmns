@@ -17,7 +17,7 @@ import (
 	"github.com/open-cmi/gobase/pkg/sqlhelper"
 )
 
-const TokenPrefix = "apip_"
+const TokenPrefix = "apikey_"
 
 var lookupUserFunc = user.Get
 

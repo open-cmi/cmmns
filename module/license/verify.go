@@ -1,133 +1,86 @@
 package license
 
 import (
-	"crypto"
-	"crypto/rsa"
-	"crypto/sha256"
-	"crypto/x509"
-	"encoding/base64"
-	"encoding/json"
-	"encoding/pem"
-	"errors"
 	"fmt"
-	"io"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/open-cmi/cmmns/module/licmng"
+	"github.com/open-cmi/cmmns/module/license/codec/licfile"
+	"github.com/open-cmi/cmmns/module/license/codec/serial"
+	"github.com/open-cmi/gobase/essential/cli"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/ticker"
 	"github.com/open-cmi/gobase/initial"
 	"github.com/open-cmi/gobase/pkg/dev"
 )
 
-func VerifySigned(origin string, signed string) error {
-	pub, err := GetPubPemContent()
-	if err != nil {
-		logger.Errorf("Get pub pem content failed: %s\n", err.Error())
-		return err
-	}
+var (
+	getDeviceID       = dev.GetDeviceID
+	getEd25519PubKeys = registeredEd25519PublicKeys
+	getBLSPubKeys     = registeredBLSPublicKeys
+	nowFunc           = time.Now
+	getReleaseDate    = cli.GetReleaseDate
+)
 
-	pubPem, _ := pem.Decode(pub)
-	if pubPem == nil {
-		logger.Errorf("Unable to decode RSA public key PEM")
-		return errors.New("invalid public key pem")
-	}
-	var pubPemBytes []byte
-	if pubPem.Type != "PUBLIC KEY" {
-		logger.Errorf("RSA private key is of the wrong type :%s", pubPem.Type)
-		return errors.New("rsa private key")
-	}
-	pubPemBytes = pubPem.Bytes
-
-	var parsedKey interface{}
-	if parsedKey, err = x509.ParsePKCS1PublicKey(pubPemBytes); err != nil {
-		if parsedKey, err = x509.ParsePKIXPublicKey(pubPemBytes); err != nil {
-			logger.Errorf("Unable to parse RSA private key: %s", err.Error())
-			return err
-		}
-	}
-
-	var publicKey *rsa.PublicKey
-	var ok bool
-	publicKey, ok = parsedKey.(*rsa.PublicKey)
-	if !ok {
-		logger.Errorf("Unable to parse RSA public key: key is not RSA")
-		return errors.New("pub key is not rsa public key")
-	}
-
-	// Before signing, we need to hash our message
-	// The hash is what we actually sign
-	msgHash := sha256.New()
-	_, err = msgHash.Write([]byte(origin))
+// VerifyLicenseContent 校验 Ed25519 签名的 v2 License 文件内容，并触发上层业务校验回调。
+func VerifyLicenseContent(content string) error {
+	pubKeys, err := getEd25519PubKeys()
 	if err != nil {
 		return err
 	}
-	msgHashSum := msgHash.Sum(nil)
-
-	data, err := base64.StdEncoding.DecodeString(signed)
+	mcode := getDeviceID()
+	p, err := licfile.VerifyFileLicense(content, mcode, nowFunc(), pubKeys)
 	if err != nil {
-		logger.Errorf("base64 decode string failed: %s", err.Error())
 		return err
 	}
-	err = rsa.VerifyPKCS1v15(publicKey, crypto.SHA256, msgHashSum, data)
-	if err != nil {
-		logger.Errorf("could not verifySigned signature: %s", err.Error())
-		return err
-	}
-	logger.Debugf("VerifySigned license origin and signed string success\n")
-	return nil
+	return runValidators(&VerifiedLicense{
+		Mode:  "file",
+		File:  p,
+		MCode: mcode,
+	})
 }
 
-func VerifyLicenseContent(content string) error {
-	arr := strings.Split(content, "\n")
-	if len(arr) < 2 {
-		return errors.New("license format is invalid")
-	}
-
-	licBase64 := arr[0]
-	signed := arr[1]
-	err := VerifySigned(licBase64, signed)
-	if err != nil {
-		return errors.New("license signed string verified failed")
-	}
-
-	data, err := base64.StdEncoding.DecodeString(licBase64)
-	if err != nil {
-		return errors.New("base64 decode failed")
-	}
-
-	var lic licmng.LicenseInfo
-	err = json.Unmarshal(data, &lic)
-	if err != nil {
-		return errors.New("license unmarshal failed")
-	}
-
-	ts := time.Now().Unix()
-	// 导入校验，不区分版本，只区分时间
-	if lic.Version == "trial" {
-		// 适用版本，既比较机器码，又比较时间
-		mcode := dev.GetDeviceID()
-		if mcode != lic.MCode {
-			return errors.New("machine code not matched")
+// CheckLicenseUpgrade validates the active license for an upgrade to the
+// supplied release date. Routine startup and periodic checks intentionally do
+// not enforce MaintUntil; this check is for the upgrade workflow only.
+func CheckLicenseUpgrade(targetReleaseDate string) error {
+	licFile := GetLicensePath()
+	content, err := os.ReadFile(licFile)
+	if err == nil {
+		pubKeys, err := getEd25519PubKeys()
+		if err != nil {
+			return err
 		}
-		if lic.ExpireTime < ts {
-			return errors.New("license is expired")
+		mcode := getDeviceID()
+		p, err := licfile.VerifyFileLicense(string(content), mcode, nowFunc(), pubKeys)
+		if err != nil {
+			return err
 		}
-	} else if lic.Version == "pro" {
-		// pro版本，只比较机器码，永久
-		mcode := dev.GetDeviceID()
-		if mcode != lic.MCode {
-			return errors.New("machine code not matched")
+		if err := runValidators(&VerifiedLicense{Mode: "file", File: p, MCode: mcode}); err != nil {
+			return err
 		}
-	} else if lic.Version == "enterprise" {
-		// 企业版本，比较时间，不比较机器码
-		// 不比较任何东西
+		return licfile.CheckUpgradeMaintenance(p, targetReleaseDate)
 	}
-
-	return nil
+	if !os.IsNotExist(err) {
+		return fmt.Errorf("open license file failed: %w", err)
+	}
+	if !hasSerialRecord() {
+		return fmt.Errorf("license not found: neither license file nor serial record exists")
+	}
+	blsPubs, err := getBLSPubKeys()
+	if err != nil {
+		return err
+	}
+	mcode := getDeviceID()
+	p, err := serial.Check(mcode, blsPubs, newKVActStore(mcode), nowFunc())
+	if err != nil {
+		return err
+	}
+	if err := runValidators(&VerifiedLicense{Mode: "serial", Serial: p, MCode: mcode}); err != nil {
+		return err
+	}
+	return serial.CheckUpgradeMaintenance(p, targetReleaseDate)
 }
 
 var (
@@ -142,7 +95,7 @@ func setLicenseVerifyError(err error) {
 }
 
 func LicenseCheckError() error {
-	if gConf.Ignore {
+	if ignoreLicense {
 		return nil
 	}
 	gLicenseMu.RLock()
@@ -153,28 +106,52 @@ func LicenseCheckError() error {
 
 func CheckLicenseValid() {
 	licFile := GetLicensePath()
-	rd, err := os.Open(licFile)
-	if err != nil {
+	content, err := os.ReadFile(licFile)
+	if err == nil {
+		if err := VerifyLicenseContent(string(content)); err != nil {
+			setLicenseVerifyError(err)
+			logger.Errorf("license file check expired or invalid: %s\n", err.Error())
+			return
+		}
+		setLicenseVerifyError(nil)
+		return
+	}
+
+	if !os.IsNotExist(err) {
 		setLicenseVerifyError(fmt.Errorf("open license file failed"))
 		logger.Errorf("license file open failed: %s\n", err.Error())
 		return
 	}
-	defer rd.Close()
 
-	content, err := io.ReadAll(rd)
-	if err != nil {
-		setLicenseVerifyError(fmt.Errorf("read license file failed"))
-		logger.Errorf("license file real failed: %s\n", err.Error())
+	if !hasSerialRecord() {
+		setLicenseVerifyError(fmt.Errorf("open license file failed"))
+		logger.Errorf("license not found: neither license file nor serial record exists\n")
 		return
 	}
 
-	err = VerifyLicenseContent(string(content))
+	blsPubs, err := getBLSPubKeys()
 	if err != nil {
 		setLicenseVerifyError(err)
-		logger.Errorf("license file check expired or invalid: %s\n", err.Error())
+		logger.Errorf("get bls public keys failed: %s\n", err.Error())
 		return
 	}
-
+	mcode := getDeviceID()
+	store := newKVActStore(mcode)
+	p, err := serial.Check(mcode, blsPubs, store, nowFunc())
+	if err != nil {
+		setLicenseVerifyError(err)
+		logger.Errorf("serial license check failed: %s\n", err.Error())
+		return
+	}
+	if err := runValidators(&VerifiedLicense{
+		Mode:   "serial",
+		Serial: p,
+		MCode:  mcode,
+	}); err != nil {
+		setLicenseVerifyError(err)
+		logger.Errorf("serial license business check failed: %s\n", err.Error())
+		return
+	}
 	setLicenseVerifyError(nil)
 }
 
