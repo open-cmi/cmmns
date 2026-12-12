@@ -1,4 +1,4 @@
-package sshlogin
+package loginevent
 
 import (
 	"io"
@@ -62,7 +62,7 @@ func isDuplicateEvent(key string, now int64) bool {
 }
 
 // ParseSSHLogLine 解析 sshd 输出的 syslog 日志行
-func ParseSSHLogLine(origin string) *SSHLoginEvent {
+func ParseSSHLogLine(origin string) *LoginEvent {
 	trimmed := strings.TrimSpace(origin)
 	if !strings.Contains(trimmed, "sshd") {
 		return nil
@@ -102,8 +102,9 @@ func ParseSSHLogLine(origin string) *SSHLoginEvent {
 			return nil
 		}
 
-		return &SSHLoginEvent{
+		return &LoginEvent{
 			Timestamp: now,
+			LoginType: LoginTypeSSH,
 			Username:  user,
 			RHost:     rhost,
 			Port:      port,
@@ -149,8 +150,9 @@ func ParseSSHLogLine(origin string) *SSHLoginEvent {
 			return nil
 		}
 
-		return &SSHLoginEvent{
+		return &LoginEvent{
 			Timestamp:  now,
+			LoginType:  LoginTypeSSH,
 			Username:   user,
 			RHost:      rhost,
 			Port:       port,
@@ -183,8 +185,9 @@ func ParseSSHLogLine(origin string) *SSHLoginEvent {
 			return nil
 		}
 
-		return &SSHLoginEvent{
+		return &LoginEvent{
 			Timestamp:  now,
+			LoginType:  LoginTypeSSH,
 			Username:   user,
 			RHost:      rhost,
 			Port:       0,
@@ -222,7 +225,7 @@ func tailFile(filePath string) {
 			}
 			event := ParseSSHLogLine(line.Text)
 			if event != nil {
-				HandleSSHLoginEvent(event)
+				HandleLoginEvent(event)
 			}
 		}
 

@@ -1,4 +1,4 @@
-package syslog
+package auditlog
 
 import (
 	"net/http"
@@ -13,7 +13,7 @@ import (
 )
 
 // List queries syslog records with pagination and filters
-func List(c *gin.Context) {
+func SyslogList(c *gin.Context) {
 	param := ginparam.ParseListOption(c)
 
 	var filter syslog.QueryFilter
@@ -60,7 +60,8 @@ func List(c *gin.Context) {
 }
 
 func init() {
-	router.MustAuthAPI("GET", "/api/syslog/v1/", List,
-		role.PermCode("cmmns:syslog", role.PermView),
+	g := router.Group("/api/auditlog/v1")
+	g.MustAuthAPI("GET", "/syslog/", SyslogList,
+		role.PermCode("cmmns:auditlog", role.PermView),
 	)
 }

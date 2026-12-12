@@ -20,6 +20,7 @@ import (
 	"github.com/open-cmi/gobase/pkg/ginparam"
 
 	"github.com/open-cmi/cmmns/module/auditlog"
+	"github.com/open-cmi/cmmns/module/loginevent"
 	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/cmmns/module/user"
 	"github.com/open-cmi/gobase/essential/webserver/router"
@@ -297,6 +298,20 @@ func Get(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ret": 0, "msg": "", "data": user})
 }
 
+func recordWebLoginEvent(c *gin.Context, username, status string, isInvalid int, failReason string) {
+	loginevent.HandleLoginEvent(&loginevent.LoginEvent{
+		LoginType:  loginevent.LoginTypeWeb,
+		Username:   username,
+		RHost:      c.ClientIP(),
+		Port:       0,
+		Status:     status,
+		AuthType:   "password",
+		IsInvalid:  isInvalid,
+		FailReason: failReason,
+		UserAgent:  c.Request.UserAgent(),
+	})
+}
+
 // Login login user
 func Login(c *gin.Context) {
 	var apimsg user.LoginMsg
@@ -307,6 +322,7 @@ func Login(c *gin.Context) {
 
 	// 验证验证码的有效性
 	if !captcha.VerifyString(apimsg.CaptchaID, apimsg.Captcha) {
+		recordWebLoginEvent(c, apimsg.UserName, "failed", 0, "invalid_captcha")
 		c.JSON(http.StatusOK, gin.H{"ret": -2, "msg": "captcha is incorrect"})
 		return
 	}
@@ -319,6 +335,7 @@ func Login(c *gin.Context) {
 	}
 	if ipTried >= ipLoginMaxTried {
 		logger.Warnf("ip %s has been locked\n", clientIP)
+		recordWebLoginEvent(c, apimsg.UserName, "failed", 0, "ip_locked")
 		c.JSON(http.StatusOK, gin.H{"ret": -5, "msg": i18n.Sprintf("your account has been locked, please try again 10 miniutes later")})
 		return
 	}
@@ -331,6 +348,7 @@ func Login(c *gin.Context) {
 
 	if tried >= user.UserLoginMaxTried {
 		logger.Warnf("account %s has been locked\n", apimsg.UserName)
+		recordWebLoginEvent(c, apimsg.UserName, "failed", 0, "account_locked")
 		c.JSON(http.StatusOK, gin.H{"ret": -5, "msg": i18n.Sprintf("your account has been locked, please try again 10 miniutes later")})
 		return
 	}
@@ -347,6 +365,9 @@ func Login(c *gin.Context) {
 		if userExists {
 			tried++
 			_ = SetLoginTried(apimsg.UserName, tried, 10*time.Minute)
+			recordWebLoginEvent(c, apimsg.UserName, "failed", 0, "bad_password")
+		} else {
+			recordWebLoginEvent(c, apimsg.UserName, "failed", 1, "invalid_user")
 		}
 
 		if ipTried >= ipLoginMaxTried || (userExists && tried >= user.UserLoginMaxTried) {
@@ -392,6 +413,7 @@ func Login(c *gin.Context) {
 
 	// 写日志操作
 	ah.InsertLoginLog(userinfo.UserName, i18n.Sprintf("login"), true)
+	recordWebLoginEvent(c, userinfo.UserName, "success", 0, "")
 
 	c.JSON(http.StatusOK, gin.H{
 		"ret":   0,

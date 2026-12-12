@@ -1,4 +1,4 @@
-package sshlogin
+package loginevent
 
 import (
 	"testing"
@@ -89,6 +89,9 @@ func TestParseSSHLogLine(t *testing.T) {
 			ev := ParseSSHLogLine(tt.line)
 			if ev == nil {
 				t.Fatalf("expected non-nil event for line: %s", tt.line)
+			}
+			if ev.LoginType != LoginTypeSSH {
+				t.Errorf("LoginType = %s, want %s", ev.LoginType, LoginTypeSSH)
 			}
 			if ev.Username != tt.wantUser {
 				t.Errorf("Username = %s, want %s", ev.Username, tt.wantUser)
