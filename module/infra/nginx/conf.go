@@ -23,7 +23,7 @@ func reloadNginx() error {
 	return mgr.Reload("nginx")
 }
 
-func validateIPOrCIDR(addr string) error {
+func ValidateIPOrCIDR(addr string) error {
 	if net.ParseIP(addr) != nil {
 		return nil
 	}
@@ -53,7 +53,7 @@ func ApplyAccessControl(enable bool, mode string, addresses []string) error {
 			if addr == "" {
 				continue
 			}
-			if err := validateIPOrCIDR(addr); err != nil {
+			if err := ValidateIPOrCIDR(addr); err != nil {
 				return err
 			}
 			validAddrs = append(validAddrs, addr)
@@ -75,12 +75,27 @@ func ApplyAccessControl(enable bool, mode string, addresses []string) error {
 		}
 	}
 
+	prevContent, readErr := os.ReadFile(confPath)
+	hadPrev := readErr == nil
+
 	if err := os.WriteFile(confPath, []byte(sb.String()), 0644); err != nil {
 		logger.Errorf("write %s failed: %s\n", confPath, err.Error())
 		return err
 	}
 
-	return reloadNginx()
+	if err := reloadNginx(); err != nil {
+		if hadPrev {
+			if restoreErr := os.WriteFile(confPath, prevContent, 0644); restoreErr != nil {
+				logger.Errorf("restore %s failed: %s\n", confPath, restoreErr.Error())
+			}
+		} else if os.IsNotExist(readErr) {
+			if removeErr := os.Remove(confPath); removeErr != nil && !os.IsNotExist(removeErr) {
+				logger.Errorf("remove %s failed: %s\n", confPath, removeErr.Error())
+			}
+		}
+		return err
+	}
+	return nil
 }
 
 func ApplyServerSetting(s *ServerSetting) error {

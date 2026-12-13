@@ -58,7 +58,7 @@ func SetWAC(c *gin.Context) {
 			}
 		}
 	}
-	err := wac.SetWAC(&req)
+	err := wac.SetWAC(&req, c.ClientIP())
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("set web access control"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
@@ -78,7 +78,7 @@ func AddWhitelist(c *gin.Context) {
 		ah.InsertOperationLog(i18n.Sprintf("web access control add whitelist"), false)
 		return
 	}
-	err := whitelist.AddWhitelist(req.Address)
+	err := wac.AddWhitelist(req.Address)
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("web access control add whitelist"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
@@ -101,7 +101,7 @@ func DelWhitelist(c *gin.Context) {
 		ah.InsertOperationLog(i18n.Sprintf("web access control delete whitelist"), false)
 		return
 	}
-	err := whitelist.DelWhitelist(req.Address)
+	err := wac.DelWhitelist(req.Address, c.ClientIP())
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("web access control delete whitelist"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
@@ -143,7 +143,7 @@ func AddBlacklist(c *gin.Context) {
 		ah.InsertOperationLog(i18n.Sprintf("web access control add blacklist"), false)
 		return
 	}
-	err := blacklist.AddBlacklist(req.Address)
+	err := wac.AddBlacklist(req.Address, c.ClientIP())
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("web access control add blacklist"), false)
@@ -166,7 +166,7 @@ func DelBlacklist(c *gin.Context) {
 		return
 	}
 
-	err := blacklist.DelBlacklist(req.Address)
+	err := wac.DelBlacklist(req.Address)
 	if err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("web access control delete blacklist"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})

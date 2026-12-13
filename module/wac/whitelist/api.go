@@ -2,9 +2,9 @@ package whitelist
 
 import (
 	"errors"
+	"strings"
 	"time"
 
-	"github.com/open-cmi/cmmns/module/infra/nginx"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/logger"
 	"github.com/open-cmi/gobase/essential/sqldb"
@@ -13,6 +13,7 @@ import (
 )
 
 func AddWhitelist(address string) error {
+	address = strings.TrimSpace(address)
 	blk := Get(address)
 	if blk != nil {
 		return errors.New(i18n.Sprintf("address %s is existing", address))
@@ -21,43 +22,16 @@ func AddWhitelist(address string) error {
 	blk = New()
 	blk.Address = address
 	blk.Timestamp = time.Now().Unix()
-	err := blk.Save()
-	if err != nil {
-		return err
-	}
-	// 这里重新应用nginx配置
-	lists, err := ListAll()
-	if err != nil {
-		return err
-	}
-	var whitelists []string = []string{}
-	for _, b := range lists {
-		whitelists = append(whitelists, b.Address)
-	}
-	err = nginx.ApplyAccessControl(true, "whitelist", whitelists)
-	return err
+	return blk.Save()
 }
 
 func DelWhitelist(address string) error {
+	address = strings.TrimSpace(address)
 	blk := Get(address)
 	if blk == nil {
 		return errors.New("address is not existing")
 	}
-	err := blk.Remove()
-	if err != nil {
-		return err
-	}
-	// 这里重新应用nginx配置
-	lists, err := ListAll()
-	if err != nil {
-		return err
-	}
-	var whitelist []string = []string{}
-	for _, b := range lists {
-		whitelist = append(whitelist, b.Address)
-	}
-	err = nginx.ApplyAccessControl(true, "whitelist", whitelist)
-	return err
+	return blk.Remove()
 }
 
 func QueryList(query *ginparam.ListOption) (int, []Whitelist, error) {
