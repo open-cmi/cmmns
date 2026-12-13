@@ -9,6 +9,7 @@ import (
 	"github.com/open-cmi/cmmns/module/system/powermanagement"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/webserver/router"
+	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
 func ListSchedules(c *gin.Context) {
@@ -23,7 +24,7 @@ func ListSchedules(c *gin.Context) {
 func CreateSchedule(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 	var task powermanagement.Schedule
-	if err := c.ShouldBindJSON(&task); err != nil {
+	if err := ginparam.BindJSON(c, &task); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}
@@ -44,7 +45,7 @@ func DeleteSchedule(c *gin.Context) {
 	var body struct {
 		ID string `json:"id"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil {
+	if err := ginparam.BindJSON(c, &body); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": "id is required"})
 		return
 	}

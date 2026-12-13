@@ -11,6 +11,7 @@ import (
 	"github.com/open-cmi/cmmns/module/system/upgrademng"
 	"github.com/open-cmi/gobase/essential/webserver/router"
 	"github.com/open-cmi/gobase/pkg/eyas"
+	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
 func UploadPackage(c *gin.Context) {
@@ -59,7 +60,7 @@ func UploadPackage(c *gin.Context) {
 
 func StartUpgrade(c *gin.Context) {
 	var req upgrademng.UpgradeRequest
-	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}

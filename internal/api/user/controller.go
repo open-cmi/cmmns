@@ -192,7 +192,7 @@ func VerifyPasswordRule(str string, minLen, maxLen int) error {
 func ChangePassword(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 	var apimsg user.ChangePasswordMsg
-	if err := c.ShouldBindJSON(&apimsg); err != nil {
+	if err := ginparam.BindJSON(c, &apimsg); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}
@@ -315,7 +315,7 @@ func recordWebLoginEvent(c *gin.Context, username, status string, isInvalid int,
 // Login login user
 func Login(c *gin.Context) {
 	var apimsg user.LoginMsg
-	if err := c.ShouldBindJSON(&apimsg); err != nil {
+	if err := ginparam.BindJSON(c, &apimsg); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}
@@ -443,7 +443,7 @@ func Create(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
 	var apimsg user.CreateMsg
-	if err := c.ShouldBindJSON(&apimsg); err != nil {
+	if err := ginparam.BindJSON(c, &apimsg); err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("create user"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
@@ -475,7 +475,7 @@ func Delete(c *gin.Context) {
 	}
 
 	var apimsg user.DeleteUserRequest
-	if err := c.ShouldBindJSON(&apimsg); err != nil {
+	if err := ginparam.BindJSON(c, &apimsg); err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("delete user"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
@@ -518,7 +518,7 @@ func Edit(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
 	var req user.EditMsg
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("edit user"), false)
 		return
@@ -537,7 +537,7 @@ func ResetPassword(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
 	var req user.ResetPasswdRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("reset password"), false)
 		return

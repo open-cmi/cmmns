@@ -26,7 +26,7 @@ func GetWAC(c *gin.Context) {
 func SetWAC(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 	var req wac.SetRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("set web access control"), false)
 		return
@@ -73,7 +73,7 @@ func AddWhitelist(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
 	var req wac.AddressRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("web access control add whitelist"), false)
 		return
@@ -96,7 +96,7 @@ func DelWhitelist(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
 	var req wac.AddressRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("web access control delete whitelist"), false)
 		return
@@ -138,7 +138,7 @@ func AddBlacklist(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
 	var req wac.AddressRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("web access control add blacklist"), false)
 		return
@@ -160,7 +160,7 @@ func DelBlacklist(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
 	var req wac.AddressRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("web access control delete blacklist"), false)
 		return

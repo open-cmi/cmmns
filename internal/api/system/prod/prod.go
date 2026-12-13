@@ -12,13 +12,14 @@ import (
 	"github.com/open-cmi/cmmns/module/system/prod"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/webserver/router"
+	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
 func SetProdBasisInfo(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 	var req prod.ProdInfoSetRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		ah.InsertOperationLog(i18n.Sprintf("set prod basis info"), false)
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return

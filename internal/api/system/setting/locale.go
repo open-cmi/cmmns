@@ -8,6 +8,7 @@ import (
 	"github.com/open-cmi/cmmns/module/system/locale"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/webserver/router"
+	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
 func ChangeLang(c *gin.Context) {
@@ -18,7 +19,7 @@ func ChangeLang(c *gin.Context) {
 
 	var msg LangMsg
 
-	if err := c.ShouldBindJSON(&msg); err != nil {
+	if err := ginparam.BindJSON(c, &msg); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("set language"), false)
 		return

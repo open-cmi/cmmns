@@ -9,6 +9,7 @@ import (
 	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/webserver/router"
+	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
 func GetSSHService(c *gin.Context) {
@@ -24,7 +25,7 @@ func SetSSHService(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 	var req ssh.SetSSHServiceRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("set ssh service"), false)
 		return

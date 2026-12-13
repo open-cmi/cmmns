@@ -43,7 +43,7 @@ func RoleList(c *gin.Context) {
 
 func DeleteRole(c *gin.Context) {
 	var apimsg role.RoleDeleteRequest
-	if err := c.ShouldBindJSON(&apimsg); err != nil {
+	if err := ginparam.BindJSON(c, &apimsg); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}
@@ -92,7 +92,7 @@ func CreateRole(c *gin.Context) {
 		Description string   `json:"description"`
 		Permissions []string `json:"permissions"`
 	}
-	if err := c.ShouldBindJSON(&apimsg); err != nil {
+	if err := ginparam.BindJSON(c, &apimsg); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}
@@ -122,7 +122,7 @@ func EditRole(c *gin.Context) {
 		Description string   `json:"description"`
 		Permissions []string `json:"permissions"`
 	}
-	if err := c.ShouldBindJSON(&apimsg); err != nil {
+	if err := ginparam.BindJSON(c, &apimsg); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}

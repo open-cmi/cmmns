@@ -15,7 +15,7 @@ import (
 func CreateAPIToken(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 	var req authtoken.CreateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("create api token"), false)
 		return
@@ -42,7 +42,7 @@ func CreateAPIToken(c *gin.Context) {
 func DeleteAPIToken(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 	var req authtoken.DeleteRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("delete api token"), false)
 		return

@@ -9,6 +9,7 @@ import (
 	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/webserver/router"
+	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
 func GetNtpSetting(c *gin.Context) {
@@ -29,7 +30,7 @@ func SetTimeSetting(c *gin.Context) {
 	ah := auditlog.NewAuditHandler(c)
 
 	var req time.SettingRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("set ntp setting"), false)
 		return

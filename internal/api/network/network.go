@@ -9,6 +9,7 @@ import (
 	"github.com/open-cmi/cmmns/module/role"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/webserver/router"
+	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
 func SetNetwork(c *gin.Context) {
@@ -16,7 +17,7 @@ func SetNetwork(c *gin.Context) {
 
 	var conf network.ConfigRequest
 
-	if err := c.ShouldBindJSON(&conf); err != nil {
+	if err := ginparam.BindJSON(c, &conf); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("set network"), false)
 		return
@@ -60,7 +61,7 @@ func GetNetworkStatus(c *gin.Context) {
 func BlinkingNetworkInterface(c *gin.Context) {
 	var req network.BlinkingRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		return
 	}
@@ -78,7 +79,7 @@ func SetManagementInterface(c *gin.Context) {
 
 	var req network.SetManagementInterfaceRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("set management interface"), false)
 		return

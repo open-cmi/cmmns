@@ -9,6 +9,7 @@ import (
 	"github.com/open-cmi/cmmns/module/system/hostname"
 	"github.com/open-cmi/gobase/essential/i18n"
 	"github.com/open-cmi/gobase/essential/webserver/router"
+	"github.com/open-cmi/gobase/pkg/ginparam"
 )
 
 func SetHostname(c *gin.Context) {
@@ -16,7 +17,7 @@ func SetHostname(c *gin.Context) {
 
 	var req hostname.SetRequest
 
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := ginparam.BindJSON(c, &req); err != nil {
 		c.JSON(http.StatusOK, gin.H{"ret": -1, "msg": err.Error()})
 		ah.InsertOperationLog(i18n.Sprintf("set host name"), false)
 		return
