@@ -4,7 +4,6 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"os"
-	"path/filepath"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -24,10 +23,8 @@ func setupTestEnv(t *testing.T, mcode, releaseDate string, now time.Time) map[st
 	origBLS := getBLSPubKeys
 	origKVGet := kvGet
 	origKVSet := kvSet
-	origConf := gConf
 
 	memKV := make(map[string]string)
-	gConf.Lic = filepath.Join(t.TempDir(), "test.lic")
 	getDeviceID = func() string { return mcode }
 	nowFunc = func() time.Time { return now }
 	getReleaseDate = func() string { return releaseDate }
@@ -48,7 +45,6 @@ func setupTestEnv(t *testing.T, mcode, releaseDate string, now time.Time) map[st
 		getBLSPubKeys = origBLS
 		kvGet = origKVGet
 		kvSet = origKVSet
-		gConf = origConf
 	})
 	return memKV
 }

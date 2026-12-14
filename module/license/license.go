@@ -14,15 +14,8 @@ import (
 )
 
 func GetLicensePath() string {
-	if filepath.IsAbs(gConf.Lic) {
-		return gConf.Lic
-	}
 	dataDir := eyas.GetDataDir()
-	os.MkdirAll(dataDir, 0755)
-	if gConf.Lic == "" {
-		return filepath.Join(dataDir, fmt.Sprintf("%s.lic", getDeviceID()))
-	}
-	return filepath.Join(dataDir, gConf.Lic)
+	return filepath.Join(dataDir, fmt.Sprintf("%s.lic", getDeviceID()))
 }
 
 type LicenseInfo struct {
