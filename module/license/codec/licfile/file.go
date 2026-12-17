@@ -51,7 +51,7 @@ func IssueFileLicense(kid uint8, p *FileLicensePayload, priv ed25519.PrivateKey)
 	}
 	payloadB64 := base64.RawURLEncoding.EncodeToString(rawJSON)
 	body := fmt.Sprintf("v2.%d.%s", kid, payloadB64)
-	sig := ed25519.Sign(priv, []byte("v2|"+body))
+	sig := ed25519.Sign(priv, []byte(body))
 	sigB64 := base64.RawURLEncoding.EncodeToString(sig)
 
 	return fmt.Sprintf("%s\n%s.%s\n%s\n", FilePEMHeader, body, sigB64, FilePEMFooter), nil
@@ -81,7 +81,7 @@ func VerifyFileLicense(content, localMCode string, now time.Time, pubKeys map[ui
 		return nil, ErrFormat
 	}
 
-	signingInput := "flyover-licfile-v2|" + parts[0] + "." + parts[1] + "." + parts[2]
+	signingInput := parts[0] + "." + parts[1] + "." + parts[2]
 	if !ed25519.Verify(pub, []byte(signingInput), sig) {
 		return nil, ErrSign
 	}

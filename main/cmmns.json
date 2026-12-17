@@ -20,9 +20,6 @@
     "port": 25431,
     "password": "8ik,\u003cKI*"
   },
-  "license": {
-    "ignore": true
-  },
   "mode": "debug",
   "webserver": {
     "server": [
