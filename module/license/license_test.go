@@ -4,14 +4,15 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 	"time"
 
 	"github.com/cloudflare/circl/sign/bls"
-	"github.com/open-cmi/cmmns/module/license/codec"
-	"github.com/open-cmi/cmmns/module/license/codec/licfile"
-	"github.com/open-cmi/cmmns/module/license/codec/serial"
+	"github.com/eyas-labs/lickit/codec"
+	"github.com/eyas-labs/lickit/codec/licfile"
+	"github.com/eyas-labs/lickit/codec/serial"
 )
 
 func setupTestEnv(t *testing.T, mcode, releaseDate string, now time.Time) map[string]string {
@@ -19,8 +20,6 @@ func setupTestEnv(t *testing.T, mcode, releaseDate string, now time.Time) map[st
 	origDev := getDeviceID
 	origNow := nowFunc
 	origRel := getReleaseDate
-	origEd := getEd25519PubKeys
-	origBLS := getBLSPubKeys
 	origKVGet := kvGet
 	origKVSet := kvSet
 
@@ -41,8 +40,6 @@ func setupTestEnv(t *testing.T, mcode, releaseDate string, now time.Time) map[st
 		getDeviceID = origDev
 		nowFunc = origNow
 		getReleaseDate = origRel
-		getEd25519PubKeys = origEd
-		getBLSPubKeys = origBLS
 		kvGet = origKVGet
 		kvSet = origKVSet
 	})
@@ -57,9 +54,7 @@ func TestFileLicenseEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateEd25519Key failed: %v", err)
 	}
-	getEd25519PubKeys = func() (map[uint8]ed25519.PublicKey, error) {
-		return map[uint8]ed25519.PublicKey{1: pub}, nil
-	}
+	RegisterEd25519PublicKeys(map[uint8]ed25519.PublicKey{1: pub})
 
 	content, err := licfile.IssueFileLicense(1, &licfile.FileLicensePayload{
 		LicenseID:  "lic-file-1",
@@ -79,6 +74,9 @@ func TestFileLicenseEndToEnd(t *testing.T) {
 
 	if err := VerifyLicenseContent(content); err != nil {
 		t.Fatalf("VerifyLicenseContent failed: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(GetLicensePath()), 0755); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
 	}
 	if err := os.WriteFile(GetLicensePath(), []byte(content), 0600); err != nil {
 		t.Fatalf("WriteFile failed: %v", err)
@@ -115,9 +113,7 @@ func TestSerialLicenseEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateKey failed: %v", err)
 	}
-	getBLSPubKeys = func() (map[uint8]*bls.PublicKey[bls.KeyG2SigG1], error) {
-		return map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: pub}, nil
-	}
+	RegisterBLSPublicKeys(map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: pub})
 
 	// 业务层自定义枚举示例
 	const (
@@ -180,17 +176,9 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	setupTestEnv(t, "MCODE-HOOK-01", "2026-12-11", now)
 
-	hookMu.Lock()
-	origValidators := validators
-	origFormatter := serialFormatter
-	validators = nil
-	serialFormatter = nil
-	hookMu.Unlock()
+	defaultManager = mustNewDefaultManager()
 	t.Cleanup(func() {
-		hookMu.Lock()
-		validators = origValidators
-		serialFormatter = origFormatter
-		hookMu.Unlock()
+		defaultManager = mustNewDefaultManager()
 	})
 
 	RegisterValidator(func(lic *VerifiedLicense) error {
@@ -216,9 +204,7 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateEd25519Key failed: %v", err)
 	}
-	getEd25519PubKeys = func() (map[uint8]ed25519.PublicKey, error) {
-		return map[uint8]ed25519.PublicKey{1: pub}, nil
-	}
+	RegisterEd25519PublicKeys(map[uint8]ed25519.PublicKey{1: pub})
 	badFile, err := licfile.IssueFileLicense(1, &licfile.FileLicensePayload{
 		LicenseID: "lic-bad-prod",
 		Prod:      "other-prod",
@@ -240,9 +226,7 @@ func TestBusinessValidatorAndFormatter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateKey failed: %v", err)
 	}
-	getBLSPubKeys = func() (map[uint8]*bls.PublicKey[bls.KeyG2SigG1], error) {
-		return map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: blsPub}, nil
-	}
+	RegisterBLSPublicKeys(map[uint8]*bls.PublicKey[bls.KeyG2SigG1]{1: blsPub})
 	badSerial, err := serial.Issue(&serial.LicensePayload{
 		Ver:       serial.MakeVer(serial.FormatVersionV2, 1),
 		Prod:      9,
@@ -282,17 +266,9 @@ func TestRegisterPublicKeysFSAndUnconfigured(t *testing.T) {
 	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	setupTestEnv(t, "MCODE-REG-01", "2026-12-11", now)
 
-	hookMu.Lock()
-	origEd := ed25519PubKeys
-	origBLS := blsPubKeys
-	ed25519PubKeys = nil
-	blsPubKeys = nil
-	hookMu.Unlock()
+	defaultManager = mustNewDefaultManager()
 	t.Cleanup(func() {
-		hookMu.Lock()
-		ed25519PubKeys = origEd
-		blsPubKeys = origBLS
-		hookMu.Unlock()
+		defaultManager = mustNewDefaultManager()
 	})
 
 	// 1. 未配置公钥时明确返回 ErrPublicKeysNotConfigured
